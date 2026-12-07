@@ -2043,6 +2043,8 @@ html:has(#bankItemSheet[open]){overflow:hidden}
 #mobileHomeNav .mobile-skill-grid button:first-child{grid-column:1/-1}
 body[data-current-view="bank"] #activityPanel{position:relative;top:auto;margin:0 0 10px}
 body[data-current-view="bank"] #activityFeed{display:none}
+.bank-auto-eat-upgrade{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:0 0 8px;padding:8px 10px}
+.bank-auto-eat-upgrade button{min-height:44px}
 .mobile-bank-title{margin:0 0 7px;font-size:20px}
 #mainBankRoot{min-width:0}
 #mainBankRoot .bank-balances{justify-content:flex-start;gap:5px}
@@ -4185,6 +4187,11 @@ const LOADOUT_SLOTS=EQUIP_SLOTS.filter(slot=>!TOOLBELT_SLOTS.includes(slot));
 const LOADOUT_ROLES=['melee','ranged','magic','other'];
 const LOADOUT_DEFAULTS=[['Melee','melee'],['Ranged','ranged'],['Magic','magic'],['Skilling','other'],['Custom','other']];
 const defaultLoadouts=()=>LOADOUT_DEFAULTS.map(([name,role])=>({name,role,equipment:null}));
+const AUTO_EAT_UPGRADE_COST=500_000_000;
+const autoEatThresholds=()=>state.autoEat.unlocked70===true?[15,30,50,70]:[15,30,50];
+function autoEatThresholdOptions(){
+ return autoEatThresholds().map(threshold=>`<option value="${threshold}" ${state.autoEat.threshold===threshold?'selected':''}>${threshold}% HP</option>`).join('');
+}
 const emptyStats=()=>({bySkill:{},produced:{},kills:{},logsBurned:0,treasures:0,coinsEarned:0,potionsUsed:0,soulsCollected:0,soulsBySource:{},soulsByTier:{},soulShardsFound:0,arrowsFired:0,magicCasts:0});
 function newGame(){return {
  xp:Object.fromEntries(Object.keys(SKILLS).map(x=>[x,0])),
@@ -4192,7 +4199,7 @@ function newGame(){return {
   loadouts:defaultLoadouts(),equippedLoadoutIndex:null,favoriteViews:[],autoSwitchWeakness:false,raidAutoRun:true,
  recipeLayoutVersion:25,
  pets:{},activePet:null,collectionLog:{},hp:10,monsterIndex:0,monsterHp:null,world:{location:'hearthwick',visited:['hearthwick'],started:{},completed:[],hires:[],mapZoom:1},raid:{wave:0,completions:0,pendingChests:0},riftRaid:{wave:0,completions:0,pendingChests:0},raidChoice:'mountain',combatStyle:'attack',combatTraining:{melee:['attack'],ranged:['ranged'],magic:['magic']},rangedAmmo:'Bronze Arrows',staffCharges:{},magicShardCasts:0,
- autoEat:{enabled:false,food:'Cooked Shrimp',threshold:30},
+ autoEat:{enabled:false,food:'Cooked Shrimp',threshold:30,unlocked70:false},
  active:null,progress:0,actionMs:GAME_CONFIG.actionMs,
  fireUntil:0,fireLastFuel:null,bonfireUntil:0,bonfireBoost:0,buffs:{},stats:emptyStats(),claimed:[],
  log:['🌄 Welcome to Overnia. The village bells ring beneath the mountain.'],lastSaved:Date.now(),lastProcessedAt:Date.now()
@@ -4505,7 +4512,8 @@ function restore(){
   raidState();
   if(state.active?.type==='raid')state.monsterHp=clamp(Number(state.monsterHp)||selectedRaidWaves()[raidState().wave].hp,1,selectedRaidWaves()[raidState().wave].hp);
   if(!FOOD[state.autoEat.food])state.autoEat.food='Cooked Shrimp';
-  if(![15,30,50].includes(Number(state.autoEat.threshold)))state.autoEat.threshold=30;
+  const threshold=Number(state.autoEat.threshold);
+  state.autoEat.threshold=autoEatThresholds().includes(threshold)?threshold:30;
   state.bonfireUntil=Math.max(0,Number(state.bonfireUntil)||0);
   state.bonfireBoost=clamp(Number(state.bonfireBoost)||0,0,.20);
   state.fireUntil=Math.max(0,Number(state.fireUntil)||0);
@@ -6353,7 +6361,7 @@ function renderCombatMain(){
  html+=`<div class="combat-max-row"><span>⚔️ Max hits <small>(before enemy weakness)</small></span>${[['attack','Melee'],['ranged','Ranged'],['magic','Magic']].map(([style,name])=>`<b>${name} <strong data-current-max="${style}">${fmt(combatPreview(style).baseMax)}</strong></b>`).join('')}</div>`;
  html+=`</section><section class="combat-panel-section" data-combat-section="fight" ${ui.combatPanel==='fight'?'':'hidden'}>
  <div class="combat-fight-utilities">
- <details class="combat-food-foldout" open><summary>🍽️ Food & Auto Eat</summary><div class="info-box"><label class="checkbox-row"><input type="checkbox" id="autoEatEnabled" ${state.autoEat.enabled?'checked':''}> Enable Auto Eat</label><div class="stat-grid"><label><span class="form-label">Food in your bank</span><select id="autoEatFood"></select></label><label><span class="form-label">Eat below</span><select id="autoEatThreshold">${[15,30,50].map(x=>`<option value="${x}" ${Number(state.autoEat.threshold)===x?'selected':''}>${x}% HP</option>`).join('')}</select></label></div><small class="subdued" id="autoEatFoodNote"></small></div><div class="food-controls" id="combatFood"></div></details><div class="combat-quick-food" id="combatQuickFood"></div></div>`;
+ <details class="combat-food-foldout" open><summary>🍽️ Food & Auto Eat</summary><div class="info-box"><label class="checkbox-row"><input type="checkbox" id="autoEatEnabled" ${state.autoEat.enabled?'checked':''}> Enable Auto Eat</label><div class="stat-grid"><label><span class="form-label">Food in your bank</span><select id="autoEatFood"></select></label><label><span class="form-label">Eat below</span><select id="autoEatThreshold">${autoEatThresholdOptions()}</select></label></div><small class="subdued" id="autoEatFoodNote"></small></div><div class="food-controls" id="combatFood"></div></details><div class="combat-quick-food" id="combatQuickFood"></div></div>`;
  const localMonsters=MONSTERS.map((m,i)=>({m,i})).filter(({m})=>m.area===state.world.location)
   .sort((a,b)=>Number(a.m.level)-Number(b.m.level)||a.m.name.localeCompare(b.m.name,'en'));
  html+=`<div class="combat-monster-toolbar"><h3>⚔️ Local monsters · ${localMonsters.length}</h3><div class="combat-monster-filters" role="group" aria-label="Filter monsters">
@@ -6597,6 +6605,10 @@ function renderBankGrid(scope){
  const pager=el(scope+'BankPager');if(pager)pager.innerHTML=`<button data-bank-page="${scope}" data-delta="-1" ${settings.page<=0?'disabled':''}>←</button><span>Page ${settings.page+1} / ${maxPage+1}</span><button data-bank-page="${scope}" data-delta="1" ${settings.page>=maxPage?'disabled':''}>→</button>`;
  const counter=el(scope+'BankCount');if(counter)counter.textContent=`${items.length} unique stacks in this view · ${fmt(Object.entries(state.bank).reduce((a,[item,qty])=>a+(item==='Coins'?0:Number(qty)||0),0))} total bank items`;
  const bankCoins=el(scope+'BankCoins');if(bankCoins)bankCoins.textContent=`🪙 ${fmt(count('Coins'))} GP`;
+ if(scope==='main'){
+  const upgrade=el('bankAutoEatUpgrade');
+  if(upgrade)upgrade.disabled=count('Coins')<AUTO_EAT_UPGRADE_COST;
+ }
  const capacity=el(scope+'BankCapacity');if(capacity)capacity.textContent=`${bankUsed()} / ${GAME_CONFIG.bankSlots} stacks`;
  renderBankDetail(scope);
 }
@@ -6736,8 +6748,18 @@ function renderBankDetail(scope){
   box.bankDetailMarkup=content;
  }
 }
+function unlockAutoEat70(){
+ if(ui.view!=='bank'||offlineRunning||state.autoEat.unlocked70===true||count('Coins')<AUTO_EAT_UPGRADE_COST)return;
+ if(!confirm(`Permanently unlock Auto Eat at 70% HP for ${fmt(AUTO_EAT_UPGRADE_COST)} GP?`))return;
+ add('Coins',-AUTO_EAT_UPGRADE_COST);
+ state.autoEat.unlocked70=true;
+ save();renderBankMain();refreshDynamic();
+ toast('70% Auto Eat unlocked');
+}
 function renderBankMain(){
- el('main').innerHTML=`<h2 class="mobile-bank-title">🏦 Bank</h2><div id="mainBankRoot">${renderBankShell('main')}</div>`;
+ const upgrade=state.autoEat.unlocked70===true?'✓ Unlocked':
+  `<button id="bankAutoEatUpgrade" type="button" ${count('Coins')<AUTO_EAT_UPGRADE_COST?'disabled':''}>Unlock · ${fmt(AUTO_EAT_UPGRADE_COST)} GP</button>`;
+ el('main').innerHTML=`<h2 class="mobile-bank-title">🏦 Bank</h2><div class="info-box bank-auto-eat-upgrade"><strong>🍽️ Auto Eat · 70% HP</strong>${upgrade}</div><div id="mainBankRoot">${renderBankShell('main')}</div>`;
  const sheet=el('bankItemSheet');
  sheet.addEventListener('click',event=>{
   if(event.target!==sheet)return;
@@ -6959,7 +6981,7 @@ function renderRaidMain(){
  <section class="info-box"><h3>🪄 Magic Staff</h3><div id="magicStaffStatus" class="small subdued"></div></section>
  </div>`;
  html+=`<section class="info-box"><div class="between"><strong>🍽️ Food & Auto Eat</strong><span id="raidHp">${Math.ceil(state.hp)}/${maxHp()} HP</span></div>
- <div class="food-controls" id="combatFood"></div><div class="stat-grid"><label><span class="form-label">Auto Eat food</span><select id="autoEatFood"></select></label><label><span class="form-label">Eat below</span><select id="autoEatThreshold">${[15,30,50].map(n=>`<option value="${n}" ${state.autoEat.threshold===n?'selected':''}>${n}% HP</option>`).join('')}</select></label></div><label class="checkbox-row"><input type="checkbox" id="autoEatEnabled" ${state.autoEat.enabled?'checked':''}> Enable Auto Eat</label><p id="autoEatFoodNote" class="small subdued"></p></section>`;
+ <div class="food-controls" id="combatFood"></div><div class="stat-grid"><label><span class="form-label">Auto Eat food</span><select id="autoEatFood"></select></label><label><span class="form-label">Eat below</span><select id="autoEatThreshold">${autoEatThresholdOptions()}</select></label></div><label class="checkbox-row"><input type="checkbox" id="autoEatEnabled" ${state.autoEat.enabled?'checked':''}> Enable Auto Eat</label><p id="autoEatFoodNote" class="small subdued"></p></section>`;
  html+=`<div id="raidPanel">${raidPanelHtml()}</div>`;
  el('main').innerHTML=html;
  renderFood();renderAutoEatOptions();renderCombatResources();
@@ -7137,6 +7159,7 @@ document.addEventListener('keydown',event=>{
 // ── Interaction via event delegation: controls remain functional after redraw ──
 function handleClick(e){
  const b=e.target.closest('button');if(!b||b.disabled)return;
+ if(b.id==='bankAutoEatUpgrade')return unlockAutoEat70();
  if(b.hasAttribute('data-nav-group')){
   const id=b.dataset.navGroup;ui.navGroups[id]=!ui.navGroups[id];renderNav();return;
  }
@@ -7416,7 +7439,7 @@ function handleInput(e){
  if(t.id==='rangedAmmo'&&RANGED_AMMO[t.value]&&count(t.value)>0){state.rangedAmmo=t.value;renderCombatResources();save()}
  if(t.id==='autoEatEnabled'){state.autoEat.enabled=t.checked;save()}
  if(t.id==='autoEatFood'){if(count(t.value)>0&&Object.hasOwn(FOOD,t.value)){state.autoEat.food=t.value;renderAutoEatOptions();save()}}
- if(t.id==='autoEatThreshold'){state.autoEat.threshold=Number(t.value);save()}
+ if(t.id==='autoEatThreshold'&&autoEatThresholds().includes(Number(t.value))){state.autoEat.threshold=Number(t.value);save()}
 }
 // Drag-and-drop on desktop: drop a bank tile on a folder to move its whole stack.
 let bankDraggingItem=null;
