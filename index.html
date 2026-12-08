@@ -135,6 +135,7 @@ input[type=search],input[type=number],input[type=text],select{width:100%;backgro
 /* v4.7 boss collection */
 .collection-pet{padding:10px;background:#2b2525;border:1px solid #665047;border-radius:8px;color:#bdaea0;font-size:12px}
 .collection-pet.owned{border-color:#7dbd91;background:#233c2e;color:#d6ffde}
+.collection-boss-link{width:100%;min-height:44px;text-align:center;margin:3px 0;}
 .collection-items{display:grid;gap:5px}.collection-item{display:flex;justify-content:space-between;gap:9px;padding:7px 9px;background:#241f1c;border:1px solid #564633;border-radius:6px;color:#a99a88;font-size:11px}.collection-item.owned{border-color:#648b68;color:#b7e8bb}
 /* v3.12 visual refresh: warmer vanilla tabs, richer colors, subtle life */
 :root{--paper:#ead7b1;--paper-2:#dcc18e;--ink:#4a3318;--gold:#ddb25a;--forest:#355d46;--berry:#6a4256;--ocean:#2d5d73;--ember:#7b4b2c;--mist:#c7dfef}
@@ -7166,6 +7167,21 @@ function renderRaidLive(){
  renderFood();renderAutoEatOptions();renderCombatResources();refreshRaidPanel();
 }
 
+// Collection shortcuts select the encounter, never start a fight or skip raid waves.
+function openCollectionBoss(name){
+ const raidKey=name==='Belroth'?'mountain':name==='Nyxara, the Rift Sovereign'?'rift':null;
+ if(raidKey){
+  if(state.active?.type==='raid'&&selectedRaidKey()!==raidKey){toast('Stop your current raid before switching');return;}
+  if(selectedRaidKey()!==raidKey){state.raidChoice=raidKey;save();}
+  navigate('raid');return;
+ }
+ const monsterIndex=MONSTERS.findIndex(m=>m.boss&&m.name===name);
+ if(monsterIndex<0)return;
+ const area=MONSTERS[monsterIndex].area;
+ ui.combatPanel='fight';ui.combatMonsterFilter='boss';
+ if(area!==state.world.location)return travelToOvernia(area,{monsterIndex});
+ navigate('combat',{monsterIndex});
+}
 function renderCollectionMain(){
  const log=collectionLog();
  const bosses=[...HUNT_BOSSES,RAID_WAVES.find(w=>w.name==='Belroth'),RIFT_WAVES.find(w=>w.boss)];
@@ -7176,6 +7192,7 @@ function renderCollectionMain(){
   const summoned=activePetBoss()===b.name;
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${esc(b.name)}</strong><span class="recipe-badge">${found}/${items.length}</span></div>
    <div class="small muted">Combat Lv ${b.level} · ${fmt(state.stats.kills[b.name]||0)} kills</div>
+   <button type="button" class="collection-boss-link" data-collection-boss="${esc(b.name)}">${b.name==='Belroth'||b.name==='Nyxara, the Rift Sovereign'?'🏰 Open raid':'⚔️ Go to boss'} →</button>
    <div class="collection-pet ${petUnlocked?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(b.name)} <span class="muted">(1 in ${fmt(Math.round(1/pet[1]))})</span>
    <div class="pet-effect">✨ ${esc(petEffectText(b.name))} · +5% per copy · While summoned</div>
    ${petUnlocked?`<button type="button" data-pet-summon="${esc(b.name)}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div>
@@ -7189,6 +7206,7 @@ function renderCollectionMain(){
   const owned=petCount(entry.boss)>0;
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${esc(entry.name)}</strong><span class="recipe-badge">${found+(owned?1:0)}/${unique.length+1} collected</span></div>
    <div class="small muted">${fmt(entry.raid?.completions||0)} clears · ${fmt(state.stats.kills[entry.boss]||0)} boss kills</div>
+   <button type="button" class="collection-boss-link" data-collection-boss="${esc(entry.boss)}">🏰 Open raid →</button>
    <div class="collection-items">${unique.map(item=>`<div class="collection-item ${log[entry.boss]?.[item]?'owned':''}"><span>${log[entry.boss]?.[item]?'✓':'◇'} ${esc(item)}</span><strong>${fmt(log[entry.boss]?.[item]||0)}</strong></div>`).join('')}</div>
    <div class="collection-pet ${owned?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(entry.boss)} · ${esc(petEffectText(entry.boss))} · 1/${fmt(Math.round(1/pet[1]))}</div></article>`;
  }).join('');
@@ -7415,6 +7433,7 @@ function handleClick(e){
  if(b.hasAttribute('data-quick-fight')){const value=Number(el('combatTarget')?.value);if(MONSTERS[value])return startCombat(value);return;}
  if(b.hasAttribute('data-quick-inspect')){const value=Number(el('combatTarget')?.value);if(MONSTERS[value])return inspectMonster(value);return;}
  if(b.hasAttribute('data-combat-region'))return travelToOvernia(b.dataset.combatRegion);
+ if(b.hasAttribute('data-collection-boss'))return openCollectionBoss(b.dataset.collectionBoss);
  if(b.hasAttribute('data-pet-summon')){
   const boss=b.dataset.petSummon;
   if(!Object.hasOwn(ALL_PETS,boss)||!petCount(boss))return;
