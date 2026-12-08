@@ -4783,7 +4783,7 @@ function completeSkill(){
   if(add(item,n))bonuses.push(`${n} ${item}`);else note(`🏦 Extra ${item} could not fit in bank.`);
  }
   // Forgemaster tool perks are independent of the normal yield roll and grant no extra XP.
-  if(skill==='mining'&&action.output!=='Coal'&&state.equipment?.pickaxe==="Forgemaster's Pickaxe"&&Math.random()<.10){
+  if(skill==='mining'&&action.output!=='Coal'&&state.equipment?.pickaxe==="Forgemaster's Pickaxe"&&Math.random()<.50){
    if(add('Coal',1)){bonuses.push('1 Coal (Forgemaster)');state.stats.produced.Coal=(state.stats.produced.Coal||0)+1;}
    else note('🏦 Bank full; missed bonus Coal.');
   }
