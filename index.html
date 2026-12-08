@@ -2017,7 +2017,9 @@ body.mobile-equipment[data-equipment-origin="menu"] #mobileEquipmentBack{display
 .mobile-brand{display:flex;align-items:center;gap:9px;margin:0 2px 9px}
 .mobile-brand h1{font-family:Georgia,serif;color:#f3d69a;font-size:20px;line-height:1.1;margin:0}
 .mobile-primary-nav,.mobile-skill-grid,#mobileAdventureNav{display:grid;gap:6px}
-.mobile-primary-nav,#mobileAdventureNav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mobile-primary-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+#mobileAdventureNav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.asc-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}.asc-skill-grid button{min-width:0;text-align:left;white-space:normal;display:flex;justify-content:space-between;align-items:center;gap:4px;padding:8px}.asc-skill-grid button.selected{border-color:#e0bb71;background:#405139}.asc-upgrade{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #6f765a;border-radius:9px;margin:6px 0;min-width:0}.asc-upgrade button{flex:none;min-height:40px}.asc-upgrade small{display:block;overflow-wrap:anywhere}.asc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.asc-tabs button.selected{border-color:#e0bb71;background:#405139}.asc-detail{min-width:0}.asc-amount{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .mobile-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #mobileHomeNav .mobile-primary-nav button,#mobileAdventureNav button{
  flex-direction:column;justify-content:center;gap:4px;text-align:center;font-size:11px;line-height:1.2;
@@ -2143,6 +2145,7 @@ body[data-current-view="bank"] #activityFeed{display:none}
  <button type="button" data-mobile-view="shop"><span aria-hidden="true">🛒</span>Shop</button>
  <button type="button" data-mobile-view="raid"><span aria-hidden="true">⛰️</span>Raids</button>
  <button type="button" data-mobile-view="collection"><span aria-hidden="true">🐾</span>Collection Log</button>
+ <button type="button" data-mobile-view="ascension"><span aria-hidden="true">✦</span>Ascension</button>
 </nav>
 <div class="gear-dialog-overlay" id="gearOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="gearDialogTitle"><div class="gear-dialog"><div class="gear-dialog-heading"><div><div class="eyebrow">Equipment manager</div><h2 id="gearDialogTitle">Choose equipment</h2></div><button type="button" class="gear-dialog-close" data-gear-close aria-label="Close equipment picker">×</button></div><div id="gearDialogContent"></div></div></div>
 <div class="monster-inspect-overlay" id="monsterInspectOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="monsterInspectTitle"><div class="monster-inspect-dialog"><div class="between"><h2 id="monsterInspectTitle">Monster details</h2><button type="button" data-inspect-close aria-label="Close monster details">×</button></div><div id="monsterInspectContent"></div></div></div>
@@ -3611,13 +3614,13 @@ function permanentBonuses(){
 }
 function actionDurationMs(){
  const base=Math.max(100,Number(state.actionMs)||GAME_CONFIG.actionMs);
- if(state.active?.type!=='skill')return base;
+ if(state.active?.type!=='skill')return Math.max(100,base*(1-(state.active?asc('attackSpeed'):0)));
  const perks=permanentBonuses();
  const haste=Math.min(.25,(perks.skills[state.active.skill]||0));
  const skill=state.active.skill;
  const equipped=skill==='woodcutting'?state.equipment?.axe:skill==='mining'?state.equipment?.pickaxe:null;
  const toolHaste=equipped?Math.max(0,Number(EQUIPMENT[equipped]?.[skill+'Speed']||0)):0;
- return Math.max(100,base*(1-haste)*(1-toolHaste));
+ return Math.max(100,base*Math.max(.25,(1-haste)*(1-toolHaste)*(1-asc(skill+'Speed'))));
 }
 function perkDescription(perk){
  if(!perk)return '';
@@ -4194,7 +4197,95 @@ function autoEatThresholdOptions(){
  return autoEatThresholds().map(threshold=>`<option value="${threshold}" ${state.autoEat.threshold===threshold?'selected':''}>${threshold}% HP</option>`).join('');
 }
 const emptyStats=()=>({bySkill:{},produced:{},kills:{},logsBurned:0,treasures:0,coinsEarned:0,potionsUsed:0,soulsCollected:0,soulsBySource:{},soulsByTier:{},soulShardsFound:0,arrowsFired:0,magicCasts:0});
+
+// Ascension: unspent points are derived from lifetime XP, never minted twice.
+// Entries: [stat key, amount per rank, display name, percent?].
+const ASCENSION_PERKS={
+ mining:[['miningYield',.01,'Extra ore',1],['block',1,'Flat damage block'],['defence',2,'Armour defence']],
+ woodcutting:[['woodcuttingYield',.01,'Extra logs',1],['rangedDamage',.005,'Ranged damage',1],['attackSpeed',.005,'Attack speed',1]],
+ fishing:[['fishingYield',.01,'Extra fish',1],['hp',10,'Max HP'],['foodHealing',.01,'Food healing',1]],
+ cooking:[['cookingSpeed',.01,'Cooking speed',1],['foodHealing',.01,'Food healing',1],['foodSaving',.005,'Food saving chance',1]],
+ smithing:[['smithingSaving',.01,'Material saving',1],['meleeDamage',.005,'Melee damage',1],['defence',2,'Armour defence']],
+ crafting:[['craftingSaving',.01,'Material saving',1],['globalAccuracy',.005,'Global accuracy',1],['sellBonus',.01,'Sell value',1]],
+ agriculture:[['agricultureYield',.01,'Extra crops',1],['hp',10,'Max HP'],['potionDuration',.01,'Potion duration',1]],
+ fletching:[['fletchingSaving',.01,'Material saving',1],['rangedDamage',.005,'Ranged damage',1],['rangedAccuracy',.005,'Ranged accuracy',1]],
+ alchemy:[['potionDuration',.01,'Potion duration',1],['magicDamage',.005,'Magic damage',1],['potionStrength',.005,'Potion strength',1]],
+ enchanting:[['shardYield',.01,'Extra Soul Shards from salvaging',1],['globalDamage',.005,'Global damage',1],['globalAccuracy',.005,'Global accuracy',1]],
+ attack:[['meleeAccuracy',.01,'Melee accuracy',1],['globalDamage',.005,'Global damage',1],['attackSpeed',.005,'Attack speed',1]],
+ strength:[['meleeDamage',.01,'Melee damage',1],['globalDamage',.005,'Global damage',1],['gatherBonus',.01,'Global gathering yield',1]],
+ defence:[['defence',2,'Armour defence'],['block',2,'Flat damage block'],['hp',10,'Max HP']],
+ hitpoints:[['hp',20,'Max HP'],['foodHealing',.01,'Food healing',1],['block',1,'Flat damage block']],
+ ranged:[['rangedDamage',.01,'Ranged damage',1],['rangedAccuracy',.01,'Ranged accuracy',1],['ammoSaving',.005,'Arrow saving chance',1]],
+ magic:[['magicDamage',.01,'Magic damage',1],['magicAccuracy',.01,'Magic accuracy',1],['magicSaving',.005,'Soul Shard cast saving',1]]
+};
+// Resource sacrifices unlock after any skill reaches 99. All quantities are existing items.
+const ASCENSION_ALTAR=[
+ {id:'stone',item:'Dragonite Ore',base:100000,perk:['block',1,'Flat damage block']},
+ {id:'arcane',item:'Magic Logs',base:100000,perk:['magicDamage',.005,'Magic damage',1]},
+ {id:'vitality',item:'Cooked Shark',base:10000,perk:['hp',10,'Max HP']},
+ {id:'forge',item:'Dragonite Bar',base:100000,perk:['defence',1,'Armour defence']},
+ {id:'wisdom',item:'Coins',base:100000000,perk:['globalXp',.005,'Global XP',1]}
+];
+const ASCENSION_CAPS={attackSpeed:.75,cookingSpeed:.75,smithingSaving:.5,craftingSaving:.5,fletchingSaving:.5,foodSaving:.5,ammoSaving:.5,magicSaving:.5};
+function ascensionThreshold(points){return Math.ceil(100000000*Math.expm1(points*Math.log1p(.1))-1e-6)}
+function ascensionPoints(skill,xp=state.xp[skill]){
+ const excess=Math.max(0,(Number(xp)||0)-XP_CONFIG.xpToMax);
+ if(!Number.isFinite(excess))return 0;
+ let n=Math.max(0,Math.floor(Math.log1p(excess/100000000)/Math.log1p(.1)+1e-10));
+ while(n>0&&ascensionThreshold(n)>excess)n--;
+ while(ascensionThreshold(n+1)<=excess)n++;
+ return n;
+}
+function ascensionRanks(skill){return state.ascension?.[skill]||[0,0,0]}
+function altarRank(id){return state.ascensionAltar?.[id]||0}
+function normalizeAscension(raw){
+ const clean={};
+ for(const skill of Object.keys(ASCENSION_PERKS)){
+  let left=ascensionPoints(skill);const ranks=Array.isArray(raw?.[skill])?raw[skill]:[];
+  clean[skill]=[0,1,2].map(i=>{const n=Math.min(left,Math.max(0,Math.floor(Number(ranks[i])||0)));left-=n;return n});
+ }
+ return clean;
+}
+function normalizeAscensionAltar(raw){return Object.fromEntries(ASCENSION_ALTAR.map(a=>[a.id,Math.min(150,Math.max(0,Math.floor(Number(raw?.[a.id])||0)))]))}
+function ascensionBonuses(){
+ const a=state.ascension,b=state.ascensionAltar;
+ if(ascensionBonuses.cache?.a===a&&ascensionBonuses.cache?.b===b&&ascensionBonuses.cache)return ascensionBonuses.cache.result;
+ const result={};const sum=(perk,rank)=>{result[perk[0]]=(result[perk[0]]||0)+perk[1]*rank};
+ for(const [skill,perks] of Object.entries(ASCENSION_PERKS))perks.forEach((perk,i)=>sum(perk,ascensionRanks(skill)[i]||0));
+ for(const a of ASCENSION_ALTAR)sum(a.perk,altarRank(a.id));
+ for(const [stat,cap] of Object.entries(ASCENSION_CAPS))result[stat]=Math.min(cap,result[stat]||0);
+ ascensionBonuses.cache={a,b,result};return result;
+}
+function asc(stat){return ascensionBonuses()[stat]||0}
+function altarCost(a){return Math.ceil(a.base*Math.pow(1.25,altarRank(a.id)))}
+function ascensionUnlocked(){return Object.keys(ASCENSION_PERKS).some(skill=>levelFromXp(state.xp[skill]||0)>=99)}
+function ascensionValue(perk,rank=1){return '+'+Number((perk[1]*rank*(perk[3]?100:1)).toFixed(2))+(perk[3]?'%':'')}
+function buyAscension(skill,i){
+ if(offlineRunning||!ASCENSION_PERKS[skill]?.[i]||levelFromXp(state.xp[skill]||0)<99)return false;
+ const ranks=[...ascensionRanks(skill)],perk=ASCENSION_PERKS[skill][i];
+ if(ascensionPoints(skill)<=ranks.reduce((a,b)=>a+b,0)||asc(perk[0])>=(ASCENSION_CAPS[perk[0]]??Infinity)-1e-9)return false;
+ const before=maxHp();ranks[i]++;state.ascension={...state.ascension,[skill]:ranks};
+ state.hp=Math.min(maxHp(),state.hp+maxHp()-before);save();refreshDynamic();return true;
+}
+function buyAltar(id,ask=true){
+ const a=ASCENSION_ALTAR.find(a=>a.id===id);if(!a||offlineRunning||!ascensionUnlocked())return false;
+ const cost=altarCost(a);if(!Number.isSafeInteger(cost)||count(a.item)<cost)return false;
+ if(ask&&!confirm(`Sacrifice ${fmt(cost)} ${a.item==='Coins'?'GP':a.item} for ${ascensionValue(a.perk)} ${a.perk[2]} permanently?`))return false;
+ const before=maxHp();add(a.item,-cost);state.ascensionAltar={...state.ascensionAltar,[id]:altarRank(id)+1};
+ state.hp=Math.min(maxHp(),state.hp+maxHp()-before);save();refreshDynamic();return true;
+}
+// Bonus resources use the existing extra-unit yield convention.
+function ascensionExtra(amount){return Math.floor(amount)+(Math.random()<amount%1?1:0)}
+function ascensionRecipeCost(skill,cost){
+ const chance=asc(skill+'Saving');if(!chance)return cost;
+ // Never duplicate equipment, charged staves or soulbound valuables through a saved ingredient.
+ return Object.fromEntries(Object.entries(cost||{}).map(([item,n])=>[item,EQUIPMENT[item]||NONTRADEABLE_ITEMS.has(item)?n:n-ascensionExtra(n*chance)]));
+}
+function foodHeal(item){return Math.max(0,Math.floor((FOOD[item]||0)*(1+asc('foodHealing'))))}
+function potionDuration(pot){return pot.duration*(1+asc('potionDuration'))}
+
 function newGame(){return {
+ ascension:{},ascensionAltar:{},
  xp:Object.fromEntries(Object.keys(SKILLS).map(x=>[x,0])),
  coins:250,bank:{'Soul Shard':10},potions:{},bankTabs:[],bankAssignments:{},equipment:Object.fromEntries(EQUIP_SLOTS.map(x=>[x,null])),
   loadouts:defaultLoadouts(),equippedLoadoutIndex:null,favoriteViews:[],autoSwitchWeakness:false,raidAutoRun:true,
@@ -4202,7 +4293,7 @@ function newGame(){return {
  pets:{},activePet:null,collectionLog:{},hp:10,monsterIndex:0,monsterHp:null,world:{location:'hearthwick',visited:['hearthwick'],started:{},completed:[],hires:[],mapZoom:1},raid:{wave:0,completions:0,pendingChests:0},riftRaid:{wave:0,completions:0,pendingChests:0},raidChoice:'mountain',combatStyle:'attack',combatTraining:{melee:['attack'],ranged:['ranged'],magic:['magic']},rangedAmmo:'Bronze Arrows',staffCharges:{},magicShardCasts:0,
  autoEat:{enabled:false,food:'Cooked Shrimp',threshold:30,unlocked70:false},
  active:null,progress:0,actionMs:GAME_CONFIG.actionMs,
- fireUntil:0,fireLastFuel:null,bonfireUntil:0,bonfireBoost:0,buffs:{},stats:emptyStats(),claimed:[],
+ fireUntil:0,fireLastFuel:null,bonfireUntil:0,bonfireBoost:0,autoRepot:{},buffs:{},stats:emptyStats(),claimed:[],
  log:['🌄 Welcome to Overnia. The village bells ring beneath the mountain.'],lastSaved:Date.now(),lastProcessedAt:Date.now()
 }}
 let state=newGame();
@@ -4343,7 +4434,7 @@ const levelFromXp=xp=>{
  return low;
 };
 const label=s=>SKILLS[s]?.name||s.replace(/^./,c=>c.toUpperCase());
-const maxHp=()=>Math.floor(levelFromXp(state.xp.hitpoints||0)*10);
+const maxHp=()=>Math.floor(levelFromXp(state.xp.hitpoints||0)*10+asc('hp'));
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 function combatLevel(){
  // Defence and HP always count. The best of melee (Attack + Strength),
@@ -4465,7 +4556,7 @@ function restore(){
    coins:Math.max(0,Number(raw.coins??raw.bank.Coins??base.coins)||0),bank:{...raw.bank},potions:{...(raw.potions||{})},raid:{...base.raid,...(raw.raid||{})},world:{...base.world,...(raw.world||{}),visited:Array.isArray(raw.world?.visited)?raw.world.visited.filter(id=>OVERNIA_PLACE_BY_ID[id]):['hearthwick'],started:{...(raw.world?.started||{})},completed:Array.isArray(raw.world?.completed)?raw.world.completed:[],hires:migratedHires.filter(h=>h&&typeof h.id==='string'),mapZoom:Math.min(3.5,Math.max(1,Number(raw.world?.mapZoom)||1))},bankTabs:Array.isArray(raw.bankTabs)?raw.bankTabs.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').slice(0,30).map(t=>({id:t.id,name:t.name.slice(0,25)})):[],bankAssignments:{...(raw.bankAssignments||{})},equipment:{...base.equipment,...(raw.equipment||{})},
    loadouts:normalizeLoadouts(raw.loadouts),equippedLoadoutIndex:Number.isInteger(raw.equippedLoadoutIndex)&&raw.equippedLoadoutIndex>=0&&raw.equippedLoadoutIndex<5?raw.equippedLoadoutIndex:null,favoriteViews:Array.isArray(raw.favoriteViews)?[...new Set(raw.favoriteViews.filter(v=>typeof v==='string'))].slice(0,5):[],autoSwitchWeakness:raw.autoSwitchWeakness===true,raidAutoRun:raw.raidAutoRun!==false,
    rangedAmmo:raw.rangedAmmo||'Bronze Arrows',staffCharges:{...(raw.staffCharges||{})},magicShardCasts:raw.magicShardCasts!=null?Math.max(0,Math.floor(Number(raw.magicShardCasts)||0)):Object.values(raw.staffCharges||{}).reduce((sum,n)=>sum+Math.max(0,Math.floor(Number(n)||0)),0),
-   autoEat:{...base.autoEat,...(raw.autoEat||{})},buffs:{...(raw.buffs||{})},
+   autoEat:{...base.autoEat,...(raw.autoEat||{})},buffs:{...(raw.buffs||{})},autoRepot:{...(raw.autoRepot||{})},
    stats:{...emptyStats(),...migratedStats,bySkill:{...migratedStats.bySkill},produced:{...(stats.produced||{})},kills:{...(stats.kills||{})},soulsBySource:{...(stats.soulsBySource||{})},soulsByTier:{...(stats.soulsByTier||Object.fromEntries(SOUL_GEMS.map(g=>[g.name,Math.max(0,Number(raw.bank[g.name]||0))]))) }},
    claimed:Array.isArray(raw.claimed)?raw.claimed:[],
    active:validSavedActivity(raw.active)?raw.active:null,
@@ -4495,6 +4586,7 @@ function restore(){
   // Historic saves had Farming and Animal Husbandry before they became Agriculture.
   if(raw.xp.agriculture===undefined&&(raw.xp.farming!==undefined||raw.xp.animalHusbandry!==undefined))state.xp.agriculture=(raw.xp.farming||0)+(raw.xp.animalHusbandry||0);
   delete state.xp.farming;delete state.xp.animalHusbandry;delete state.xp.herblore;delete state.stats.bySkill.herblore;
+  state.ascension=normalizeAscension(raw.ascension);state.ascensionAltar=normalizeAscensionAltar(raw.ascensionAltar);
   if(raw.xp.hitpoints===undefined){state.xp.hitpoints=((raw.xp.attack||0)+(raw.xp.strength||0)+(raw.xp.defence||0))*.25;state.hp=Math.max(1,Math.round((Number(raw.hp)||100)/100*maxHp()))}
   if(!OVERNIA_PLACE_BY_ID[state.world.location])state.world.location='hearthwick';
   if(!state.world.visited.includes(state.world.location))state.world.visited.push(state.world.location);
@@ -4654,13 +4746,15 @@ function gearMods(equipment=state.equipment){
   if(stat!=='description'&&Object.prototype.hasOwnProperty.call(mods,stat))mods[stat]+=value;
  }
  const perks=permanentBonuses();
- mods.xpBonus+=perks.globalXp;
+ mods.xpBonus+=perks.globalXp+asc('globalXp');
+ const ap=ascensionBonuses();
+ for(const k of ['block','defence','gatherBonus','miningYield','woodcuttingYield','fishingYield','agricultureYield'])mods[k]+=ap[k]||0;
  mods.strengthPct+=perks.combatPower;
  mods.rangedPct+=perks.combatPower;
  mods.magicPct+=perks.combatPower;
  for(const [skill,bonus] of Object.entries(perks.yields))mods[skill+'Yield']=(mods[skill+'Yield']||0)+bonus;
  for(const buff of Object.values(state.buffs||{})){
-  if(buff?.until>gameNow()&&buff.effects)for(const [key,value] of Object.entries(buff.effects))mods[key]=(mods[key]||0)+Number(value||0);
+  if(buff?.until>gameNow()&&buff.effects)for(const [key,value] of Object.entries(buff.effects))mods[key]=(mods[key]||0)+Number(value||0)*(1+asc('potionStrength'));
  }
  return mods;
 }
@@ -4744,7 +4838,8 @@ function completeSkill(){
   const roll=Math.random();
   const gem=roll>=.99?weightedPick(SOUL_GEMS):null;
   const reward=gem?.name||'Soul Shard';
-  const quantity=gem?1:roll<.80?1:2+Math.floor(Math.random()*2);
+  let quantity=gem?1:roll<.80?1:2+Math.floor(Math.random()*2);
+  if(!gem)quantity+=ascensionExtra(quantity*asc('shardYield'));
   const junk=nextSoulSalvageItem();
   if(!junk||!buyOrCraft({[junk]:1},reward,quantity)){
    note('🏦 Bank full: cannot store salvaging reward.');stop(true);return;
@@ -4769,7 +4864,7 @@ function completeSkill(){
   if(maxCoal>1)quantity+=Math.floor(Math.random()*maxCoal);
  }
  if(['woodcutting','mining','fishing','agriculture'].includes(skill))quantity+=extraGatherAmount(skill);
- if(!buyOrCraft(action.cost,action.output,quantity)){note('🏦 Bank full: 1000 unique stacks. Free a slot to continue.');stop(true);return}
+ if(!buyOrCraft(ascensionRecipeCost(skill,action.cost),action.output,quantity)){note('🏦 Bank full: 1000 unique stacks. Free a slot to continue.');stop(true);return}
  if(skill==='enchanting'&&MAGIC_STAVES[action.output]){
   const base=Object.keys(action.cost||{}).find(item=>MAGIC_STAVES[item]);
   if(base){
@@ -4930,7 +5025,7 @@ function spendMagicCast(){
   if(!add('Soul Shard',-1))return false;
   state.magicShardCasts=GAME_CONFIG.magicChargesPerShard;
  }
- state.magicShardCasts--;
+ if(Math.random()>=asc('magicSaving'))state.magicShardCasts--;
  return true;
 }
 // Single source of truth for max-hit previews and the live combat roll.
@@ -4970,6 +5065,10 @@ function combatPreview(style,equipment=state.equipment,enemy=null,ammoName=state
   baseMax=Math.max(1,Math.floor(unarmed+mods.strength*weaponScaling*(1+mods.strengthPct)));
   strikeMaxes=[baseMax];
  }
+ const ascStyle=style==='ranged'?'ranged':style==='magic'?'magic':'melee';
+ accuracy*=1+asc('globalAccuracy')+asc(ascStyle+'Accuracy');
+ strikeMaxes=strikeMaxes.map(h=>Math.max(1,Math.floor(h*(1+asc('globalDamage')+asc(ascStyle+'Damage')))));
+ baseMax=strikeMaxes.reduce((sum,n)=>sum+n,0);
  accuracy=clamp(accuracy,.12,.98);
  if(!enemy)return {baseMax,maxHit:baseMax,accuracy,strikeMaxes};
  const matching=combatType(style)===enemy.weakness;
@@ -4990,7 +5089,7 @@ function completeCombat(){
  const {accuracy,strikeMaxes}=combatPreview(style,state.equipment,m);
  const arrowsNeeded=style==='ranged'&&EQUIPMENT[state.equipment.weapon]?.doubleHit?2:1;
  if(style==='ranged'){
-  add(state.rangedAmmo,-arrowsNeeded);state.stats.arrowsFired=(state.stats.arrowsFired||0)+arrowsNeeded;
+  const used=arrowsNeeded-ascensionExtra(arrowsNeeded*asc('ammoSaving'));if(used)add(state.rangedAmmo,-used);state.stats.arrowsFired=(state.stats.arrowsFired||0)+arrowsNeeded;
  }else if(style==='magic'){
   if(!spendMagicCast()){note('Not enough Soul Shards.');stop(true);return;}state.stats.magicCasts=(state.stats.magicCasts||0)+1;
  }
@@ -5058,8 +5157,8 @@ function complete(){
 function eat(item,auto=false){
  if(!FOOD[item]||count(item)<1)return false;
  if(state.hp>=maxHp())return false;
- const heal=Math.min(FOOD[item],maxHp()-state.hp);
- add(item,-1);state.hp+=heal;
+ const heal=Math.min(foodHeal(item),maxHp()-state.hp);
+ if(Math.random()>=asc('foodSaving'))add(item,-1);state.hp+=heal;
  note(`🍽️ ${auto?'Auto Eat':'Ate'}: ${item} +${heal} HP`);
  return true;
 }
@@ -5067,16 +5166,35 @@ function tryAutoEat(){
  const cfg=state.autoEat;if(!cfg.enabled||state.hp<=0||!FOOD[cfg.food])return;
  while(state.hp/maxHp()*100<=Number(cfg.threshold)&&state.hp<maxHp()&&count(cfg.food)>0)eat(cfg.food,true);
 }
+function potionKey(pot){return Object.keys(pot.buffs||{[pot.buff]:pot.value}).sort().join(':')}
+function toggleAutoRepot(item){
+ const pot=POTIONS[item];if(!pot?.duration)return;
+ const key=potionKey(pot);state.autoRepot??={};
+ if(state.autoRepot[key]===item)delete state.autoRepot[key];else state.autoRepot[key]=item;
+ tryAutoRepot();renderSidebar();save();
+}
+function tryAutoRepot(){
+ if(!state.active)return false;
+ const now=gameNow();let changed=false;
+ for(const [key,item] of Object.entries(state.autoRepot||{})){
+  const pot=POTIONS[item];if(!pot?.duration||potionKey(pot)!==key||count(item)<1)continue;
+  if(state.buffs[key]?.until>now)continue;
+  const effects=pot.buffs||{[pot.buff]:pot.value};
+  add(item,-1);state.buffs[key]={name:item,until:now+potionDuration(pot)*1000,effects};
+  state.stats.potionsUsed++;changed=true;
+ }
+ return changed;
+}
 function usePotion(item){
  const pot=POTIONS[item];if(!pot||count(item)<1)return;
  if(pot.heal){
   if(state.hp>=maxHp()){note('Already at full HP.');return}
-  const amount=Math.min(pot.heal,maxHp()-state.hp);add(item,-1);state.hp+=amount;note(`🧪 ${item} restored ${amount} HP.`);
+  const amount=Math.min(Math.floor(pot.heal*(1+asc('potionStrength'))),maxHp()-state.hp);add(item,-1);state.hp+=amount;note(`🧪 ${item} restored ${amount} HP.`);
  }else{
   const effects=pot.buffs||{[pot.buff]:pot.value};
   // Same category replaces (instead of infinitely stacking) an existing potion buff.
-  const key=Object.keys(effects).sort().join(':');
-  state.buffs[key]={name:item,until:gameNow()+pot.duration*1000,effects};
+  const key=potionKey(pot);
+  state.buffs[key]={name:item,until:gameNow()+potionDuration(pot)*1000,effects};
   add(item,-1);note(`🧪 Used ${item}: ${pot.description}.`);
  }
  state.stats.potionsUsed++;
@@ -5106,7 +5224,7 @@ function unequip(slot){
  if(!add(item,1)){note('🏦 Bank full. Free a stack before unequipping.');return}
  state.equipment[slot]=null;if(!TOOLBELT_SLOTS.includes(slot))state.equippedLoadoutIndex=null;note(`Unequipped ${item}.`);refreshDynamic();renderGearPicker();save();
 }
-function sellPrice(item){return Math.max(1,baseSellPrice(item))}
+function sellPrice(item){const base=baseSellPrice(item),offer=SHOP_ITEMS.find(x=>x.name===item);return Math.max(1,Math.floor(Math.min(base*(1+asc('sellBonus')),offer?Math.max(base,offer.price-1):Infinity)))}
 function sell(item,qty){
  if(!count(item)||item==='Coins')return;
  if(!isTradeable(item)){note(`🔒 ${item} is soulbound and cannot be sold or traded.`);return;}
@@ -5697,8 +5815,8 @@ function refreshWorldLive(){
 }
 
 // ── Presentation / navigation ─────────────────────────────────────────────────
-const NAV_VIEWS=['world','skills','combat','raid','collection',...Object.keys(SKILLS).filter(k=>!SKILLS[k].combat).sort((a,b)=>label(a).localeCompare(label(b),'en')),'bank','shop','journal'];
-const NAV_META={world:['🗺️','World Map'],skills:['📊','Skills Overview'],combat:['⚔️','Combat'],raid:['⛰️','Raid'],collection:['🐾','Collection Log'],bank:['🏦','Bank'],shop:['🛒','Shop'],journal:['📜','Journal']};
+const NAV_VIEWS=['world','skills','combat','raid','collection',...Object.keys(SKILLS).filter(k=>!SKILLS[k].combat).sort((a,b)=>label(a).localeCompare(label(b),'en')),'bank','shop','journal','ascension'];
+const NAV_META={ascension:['✦','Ascension'],world:['🗺️','World Map'],skills:['📊','Skills Overview'],combat:['⚔️','Combat'],raid:['⛰️','Raid'],collection:['🐾','Collection Log'],bank:['🏦','Bank'],shop:['🛒','Shop'],journal:['📜','Journal']};
 function viewLabel(v){return NAV_META[v]?.[1]||label(v)}
 function navIcon(v){return NAV_META[v]?.[0]||SKILLS[v]?.icon||'🔹'}
 function journalReadyCount(){return QUESTS.filter(q=>!state.claimed.includes(q.id)&&journalTierUnlocked(q,state)&&q.test(state)).length}
@@ -5706,7 +5824,7 @@ const NAV_GROUPS=[
  {id:'adventure',label:'Adventure',icon:'🧭',views:['world','skills','combat','raid']},
  {id:'gathering',label:'Gathering',icon:'🌲',views:['agriculture','fishing','mining','woodcutting']},
  {id:'production',label:'Crafting & Production',icon:'⚒️',views:['alchemy','cooking','crafting','enchanting','fletching','smithing']},
- {id:'goals',label:'Items & Goals',icon:'🎒',views:['bank','shop','journal','collection']}
+ {id:'goals',label:'Items & Goals',icon:'🎒',views:['bank','shop','journal','collection','ascension']}
 ];
 function navLevelText(v){
  return v==='world'?'Overnia':v==='skills'?'Lv '+totalSkillLevel():v==='combat'?'Lv '+combatLevel():
@@ -5816,8 +5934,8 @@ function navigate(view,{monsterIndex,skillAction}={}){
  if(focusModeEnabled){const panel=document.querySelector('.panel.main');if(panel)panel.scrollTop=0;}
  else window.scrollTo({top:0,behavior:'instant'});
 }
-function xpText(skill){const xp=state.xp[skill]||0,lvl=levelFromXp(xp);return `Level ${lvl} · ${fmt(xp)} XP${lvl>=99?' · MAX LEVEL':' · '+fmt(xpForLevel(lvl+1)-xp)+' to next level'}`}
-function xpFill(skill){const xp=state.xp[skill]||0,lvl=levelFromXp(xp);return lvl>=99?100:clamp((xp-xpForLevel(lvl))/(xpForLevel(lvl+1)-xpForLevel(lvl))*100,0,100)}
+function xpText(skill){const xp=state.xp[skill]||0,lvl=levelFromXp(xp);return `Level ${lvl} · ${fmt(xp)} XP${lvl>=99?` · ${fmt(ascensionPoints(skill)-ascensionRanks(skill).reduce((a,b)=>a+b,0))} AP available · ${fmt(Math.max(0,XP_CONFIG.xpToMax+ascensionThreshold(ascensionPoints(skill)+1)-xp))} XP to next AP`:' · '+fmt(xpForLevel(lvl+1)-xp)+' to next level'}`}
+function xpFill(skill){const xp=state.xp[skill]||0,lvl=levelFromXp(xp);if(lvl>=99){const n=ascensionPoints(skill),a=ascensionThreshold(n),b=ascensionThreshold(n+1);return clamp((xp-XP_CONFIG.xpToMax-a)/(b-a)*100,0,100)}return clamp((xp-xpForLevel(lvl))/(xpForLevel(lvl+1)-xpForLevel(lvl))*100,0,100)}
 function xpStrip(skill){return `<div class="subdued" id="skillXpText">${xpText(skill)}</div><div class="xpbar"><div class="fill" id="skillXpFill" style="width:${xpFill(skill)}%"></div></div>`}
 function selectedSkillAction(skill,candidates){
  const all=SKILLS[skill].actions;
@@ -6389,7 +6507,7 @@ function renderAutoEatOptions(){
  const signature=JSON.stringify([owned.map(([name])=>[name,count(name)]),selected]);
  if(box.dataset.signature!==signature){
   box.innerHTML=(selected?'':`<option value="" selected disabled>${owned.length?'Choose owned food...':'No food in bank'}</option>`)+
-   owned.map(([name,heal])=>`<option value="${esc(name)}" ${selected===name?'selected':''}>${itemIcon(name)} ${esc(name)} ×${fmt(count(name))} · +${heal} HP</option>`).join('');
+   owned.map(([name,heal])=>`<option value="${esc(name)}" ${selected===name?'selected':''}>${itemIcon(name)} ${esc(name)} ×${fmt(count(name))} · +${foodHeal(name)} HP</option>`).join('');
   box.dataset.signature=signature;
  }
  box.disabled=owned.length===0;
@@ -6659,7 +6777,7 @@ function itemTooltipHtml(item){
   return `<div class="tooltip-set"><b>${esc(set.name)} set · ${projected}/3 ${projected>current?`(+${projected-current})`:''}</b><small>2 pieces: ${esc(describeSetBonus(set.two))}</small><small>3 pieces: ${esc(describeSetBonus(set.three))}</small></div>`;
  }).join(''):'';
  const actualStats=rows.length?`<div class="tooltip-stats">${rows.join('')}</div>`:'';
- const effect=info?null:POTIONS[item]?.description|| (FOOD[item]?`Restores ${fmt(FOOD[item])} HP`:null);
+ const effect=info?null:POTIONS[item]?.description|| (FOOD[item]?`Restores ${fmt(foodHeal(item))} HP`:null);
  return `<div class="tooltip-head">${itemArt(item,true)}<div><strong>${esc(item)}</strong><small>${esc(category)}${req?.skill?` · ${esc(label(req.skill))} Lv ${req.level}`:''}</small></div></div>
  <div class="tooltip-owned">${oldGear[info?.slot]===item?'✓ Equipped · ':''}Owned: ${fmt(owned)}</div>
  ${actualStats}${maxRows?`<div class="tooltip-max">${maxRows}</div>`:''}${sets}${effect?`<p>${esc(effect)}</p>`:''}
@@ -6739,7 +6857,7 @@ function renderBankDetail(scope){
  const content=`<div class="selected-item">${itemArt(item,true)}<h4>${esc(item)} ×${fmt(count(item))}</h4><p>${esc(detail)}</p><p class="gold">${isTradeable(item)?`Sell value: ${fmt(sellPrice(item))} Coins each`:"🔒 SOULBOUND · Untradeable"}</p><div class="controls">
  ${[RAID_CONFIG.chest,RIFT_CONFIG.chest].includes(item)?`<button data-open-raid-chest="${esc(item)}" data-chest-mode="one">🎁 Open 1</button><button data-open-raid-chest="${esc(item)}" data-chest-mode="all">🎁 Open All</button>`:''}
  ${equipment?`<button data-equip="${esc(item)}">Equip</button>`:''}
- ${food?`<button data-eat="${esc(item)}" ${state.hp>=maxHp()?'disabled':''}>Eat +${food} HP</button>`:''}
+ ${food?`<button data-eat="${esc(item)}" ${state.hp>=maxHp()?'disabled':''}>Eat +${foodHeal(item)} HP</button>`:''}
  ${potion?`<button data-use-potion="${esc(item)}">Use potion</button>`:''}
  ${fuel?`<button data-burn="${esc(item)}">🔥 Add to fire</button>`:''}
  ${item!=='Coins'&&isTradeable(item)?`<button data-sell="${esc(item)}" data-qty="1">Sell 1</button><button data-sell="${esc(item)}" data-qty="10">Sell 10</button><button data-sell="${esc(item)}" data-qty="all">Sell all</button>`:''}
@@ -6863,14 +6981,14 @@ function closeGearSlot(){
  if(ui.sidebarTab==='gear'&&slot)el('sidebar').querySelector(`[data-gear-slot="${slot}"]`)?.focus();
 }
 function renderPotionPouch(){
- const owned=Object.entries(state.potions).filter(([item,n])=>isPotion(item)&&n>0)
+ const owned=Object.entries({...Object.fromEntries(Object.values(state.autoRepot||{}).map(item=>[item,0])),...state.potions}).filter(([item,n])=>isPotion(item)&&(n>0||Object.values(state.autoRepot||{}).includes(item)))
   .sort(([a],[b])=>a.localeCompare(b,'en'));
  const current=Object.values(state.buffs||{}).filter(b=>b?.until>gameNow());
  el('sidebar').innerHTML=`<div class="between"><h3 style="margin:0">🧪 Potion Pouch</h3><span class="recipe-badge">${owned.length} kinds</span></div>
  <p class="potion-pouch-summary">Potions are stored separately from your bank.</p>
  ${current.length?`<div class="info-box"><strong>✨ Active effects</strong>${current.map(b=>`<div class="small" style="margin-top:5px">${esc(b.name)} · ${timeFmt((b.until-gameNow())/1000)} remaining</div>`).join('')}</div>`:''}
  ${owned.length?`<div class="potion-pouch-grid">${owned.map(([name,n])=>{
-  const pot=POTIONS[name];return `<div class="potion-card">${itemArt(name)}<div class="potion-content"><strong>${esc(name)}</strong><span class="potion-owned">×${fmt(n)} stored</span><p>${esc(pot.description)}</p><div class="potion-actions"><button data-use-potion="${esc(name)}" ${pot.heal&&state.hp>=maxHp()?'disabled':''}>🧪 Use</button>${isTradeable(name)?`<button data-sell="${esc(name)}" data-qty="1">Sell 1</button><button data-sell="${esc(name)}" data-qty="all">Sell all</button>`:''}</div></div></div>`;
+  const pot=POTIONS[name];return `<div class="potion-card">${itemArt(name)}<div class="potion-content"><strong>${esc(name)}</strong><span class="potion-owned">×${fmt(n)} stored</span><p>${esc(pot.description)}</p><div class="potion-actions"><button data-use-potion="${esc(name)}" ${pot.heal&&state.hp>=maxHp()?'disabled':''}>🧪 Use</button>${pot.duration?`<button data-auto-repot="${esc(name)}" class="${state.autoRepot?.[potionKey(pot)]===name?'selected':''}">Auto Re-pot: ${state.autoRepot?.[potionKey(pot)]===name?'ON':'OFF'}</button>`:''}${isTradeable(name)?`<button data-sell="${esc(name)}" data-qty="1">Sell 1</button><button data-sell="${esc(name)}" data-qty="all">Sell all</button>`:''}</div></div></div>`;
  }).join('')}</div>`:'<div class="potion-empty">No potions yet. Craft them with Alchemy, find them as rewards, or buy them in the Shop.</div>'}`;
 }
 function renderSidebar(){
@@ -7025,6 +7143,34 @@ function renderCollectionMain(){
  const total=Object.keys(state.pets||{}).length;
  el('main').innerHTML=`<div class="heading"><div><div class="eyebrow">Boss hunting</div><h2>🐾 Collection Log</h2><p class="section-description">Track unique boss loot and unlock named companions. Pets are permanent collectibles and do not take bank space. Summon one companion at a time for a small passive bonus.</p></div></div><div class="info-box">🐾 Pets unlocked: <strong>${total}/${bosses.length}</strong> · Active: <strong>${activePetBoss()?esc(BOSS_PETS[activePetBoss()][0]):'None'}</strong> · Collection tracks new drops only.</div><h3 class="section-title">🏰 Raid Collection Logs</h3><div class="skill-cards">${raidLogCards}</div><h3 class="section-title">⚔️ Boss Collection Log</h3><div class="skill-cards">${cards}</div>`;
 }
+
+let ascensionTab='skills',ascensionSelected='mining';
+function renderAscension(){
+ const main=el('main');if(!main)return;
+ const unlocked=ascensionUnlocked();
+ const tabButtons=`<div class="asc-tabs"><button data-asc-tab="skills" class="${ascensionTab==='skills'?'selected':''}">Skill Ascension</button><button data-asc-tab="altar" class="${ascensionTab==='altar'?'selected':''}">Altar of Ascension</button></div>`;
+ let body='';
+ if(ascensionTab==='altar'){
+  body=`<section class="info-box"><h3>Altar of Ascension</h3><p>Offer resources for permanent bonuses. Each purchase increases its own price by 25%.</p>${unlocked?'':'<p>Requires any skill at level 99.</p>'}${ASCENSION_ALTAR.map(a=>{
+   const n=altarRank(a.id),cost=altarCost(a),afford=unlocked&&Number.isSafeInteger(cost)&&count(a.item)>=cost;
+   return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(a.perk[2])} · ${ascensionValue(a.perk)}</strong><small>Rank ${fmt(n)} · Total ${ascensionValue(a.perk,n)}</small><small class="asc-amount">${fmt(cost)} ${a.item==='Coins'?'GP':esc(a.item)} · Owned ${fmt(count(a.item))}</small></div><button data-asc-altar="${a.id}" ${afford?'':'disabled'}>Sacrifice</button></div>`;
+  }).join('')}</section>`;
+ }else{
+  const skill=ascensionSelected,perks=ASCENSION_PERKS[skill],xp=state.xp[skill]||0,points=ascensionPoints(skill),ranks=ascensionRanks(skill),available=points-ranks.reduce((a,b)=>a+b,0),excess=Math.max(0,xp-XP_CONFIG.xpToMax),current=ascensionThreshold(points),next=ascensionThreshold(points+1),open=levelFromXp(xp)>=99;
+  const progress=clamp((excess-current)/Math.max(1,next-current)*100,0,100);
+  body=`<div class="asc-skill-grid">${Object.keys(ASCENSION_PERKS).sort((a,b)=>label(a).localeCompare(label(b))).map(k=>{const left=ascensionPoints(k)-ascensionRanks(k).reduce((a,b)=>a+b,0);return `<button data-asc-skill="${k}" class="${k===skill?'selected':''}"><span>${SKILLS[k].icon} ${label(k)}</span><small>${levelFromXp(state.xp[k]||0)<99?'🔒':fmt(left)+' AP'}</small></button>`}).join('')}</div><section class="info-box"><h3>${SKILLS[skill].icon} ${label(skill)} Ascension</h3><p>${open?`<strong>${fmt(available)} available AP</strong> · ${fmt(points)} lifetime AP`:'Unlocks at level 99'}</p><small class="asc-amount">${open?`${fmt(excess-current)} / ${fmt(next-current)} XP to next point`:`${fmt(Math.max(0,XP_CONFIG.xpToMax-xp))} XP to level 99`}</small><div class="xpbar"><div class="fill" style="width:${open?progress:clamp(xp/XP_CONFIG.xpToMax*100,0,100)}%"></div></div>${perks.map((p,i)=>{const cap=ASCENSION_CAPS[p[0]],capped=cap!==undefined&&asc(p[0])>=cap-1e-9;return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(p[2])} · ${ascensionValue(p)}</strong><small>Rank ${fmt(ranks[i])} · From this skill ${ascensionValue(p,ranks[i])}</small>${cap?`<small>Combined cap ${Number((cap*100).toFixed(2))}%${capped?' · Reached':''}</small>`:''}</div><button data-asc-buy="${skill}:${i}" ${open&&available>0&&!capped?'':'disabled'}>+1 AP</button></div>`}).join('')}</section>`;
+ }
+ const html=`<div class="heading"><div><div class="eyebrow">Endgame progression</div><h2>✦ Ascension</h2><p class="section-description">Keep your levels and equipment. Earn permanent upgrades with XP beyond level 99.</p></div></div>${tabButtons}${body}<p class="small subdued">Upgrades are permanent. First AP: 10m XP beyond level 99; each subsequent point costs 10% more. Existing XP counts automatically.</p>`;
+ if(main.ascensionMarkup!==html||!main.querySelector('.asc-tabs')){main.innerHTML=html;main.ascensionMarkup=html;}
+}
+document.addEventListener('click',event=>{
+ const b=event.target.closest('button[data-asc-tab],button[data-asc-skill],button[data-asc-buy],button[data-asc-altar]');if(!b||ui.view!=='ascension')return;
+ if(b.dataset.ascTab){ascensionTab=b.dataset.ascTab;renderAscension()}
+ else if(b.dataset.ascSkill&&ASCENSION_PERKS[b.dataset.ascSkill]){ascensionSelected=b.dataset.ascSkill;renderAscension()}
+ else if(b.dataset.ascBuy){const [skill,i]=b.dataset.ascBuy.split(':');buyAscension(skill,Number(i))}
+ else if(b.dataset.ascAltar)buyAltar(b.dataset.ascAltar);
+});
+
 function renderMain(){
  el('main').dataset.currentView=ui.view;
  document.body.dataset.currentView=ui.view;
@@ -7033,6 +7179,7 @@ function renderMain(){
  else if(ui.view==='combat')renderCombatMain();
  else if(ui.view==='raid')renderRaidMain();
  else if(ui.view==='collection')renderCollectionMain();
+ else if(ui.view==='ascension')renderAscension();
  else if(ui.view==='bank')renderBankMain();
  else if(ui.view==='shop')renderShopMain();
  else if(ui.view==='journal')renderJournalMain();
@@ -7071,6 +7218,7 @@ function refreshDynamic(){
  else if(ui.view==='bank')renderBankGrid('main');
  else if(ui.view==='shop')renderShopItems();
  else if(ui.view==='journal')renderJournalMain();
+ else if(ui.view==='ascension')renderAscension();
  if(ui.sidebarTab==='bank')renderBankGrid('side');
  else{
   const parent=el('sidebar').closest('.right');const scroll=parent.scrollTop;
@@ -7350,6 +7498,7 @@ function handleClick(e){
  if(b.hasAttribute('data-equip'))return equip(b.dataset.equip);
  if(b.hasAttribute('data-unequip'))return unequip(b.dataset.unequip);
  if(b.hasAttribute('data-eat')){if(!eat(b.dataset.eat))note('Cannot eat now.');refreshDynamic();save();return}
+ if(b.hasAttribute('data-auto-repot'))return toggleAutoRepot(b.dataset.autoRepot);
  if(b.hasAttribute('data-use-potion'))return usePotion(b.dataset.usePotion);
  if(b.hasAttribute('data-sell')){
   const item=b.dataset.sell,qty=b.dataset.qty,owned=count(item);
@@ -7589,10 +7738,10 @@ async function catchUpOffline(){
  const rewardedMs=Math.min(gap,capMs),end=start+rewardedMs;
  const actionName=state.active.type==='raid'?`⛰️ ${selectedRaidWaves()[raidState().wave]?.name||'Raid'}`:state.active.type==='combat'?`⚔️ ${MONSTERS[state.monsterIndex]?.name||'Combat'}`:
     `${SKILLS[state.active.skill]?.icon||'⚡'} ${SKILLS[state.active.skill]?.actions[state.active.index]?.name||'Activity'}`;
- const before=offlineSnapshot(),actionMs=actionDurationMs();
+ const before=offlineSnapshot();let actionMs=actionDurationMs();
  clearActivityFeed(); // The AFK report handles rewards while the page is away.
  let completed=0,clock=start,progressMs=(Number(state.progress)||0)/100*actionMs;
- offlineRunning=true;simulatedTime=clock;
+ offlineRunning=true;simulatedTime=clock;tryAutoRepot();
  el('afkOverlay').hidden=false;
  el('afkReport').innerHTML=`<div class="afk-hero"><h3>Calculating offline progress…</h3><div class="afk-progress"><div id="afkCalcFill"></div></div><div class="subdued small" id="afkCalcText">0%</div></div>`;
  el('afkContinue').hidden=true;
@@ -7602,10 +7751,10 @@ async function catchUpOffline(){
    const remaining=actionMs-progressMs;
    const next=clock+remaining;
    if(next>end){progressMs+=end-clock;clock=end;break}
-   clock=next;simulatedTime=clock;
+   clock=next;simulatedTime=clock;tryAutoRepot();
    // Shared completion routines: loot rolls, XP, buffs, costs, auto-eat and death.
    if(state.active.type==='skill')completeSkill();else completeCombat();
-   completed++;progressMs=0;
+   completed++;progressMs=0;actionMs=actionDurationMs();
    if(++i>=OFFLINE_CONFIG.chunkActions){
     i=0;
     const percent=Math.floor((clock-start)/Math.max(1,rewardedMs)*100);
@@ -7637,6 +7786,7 @@ function tick(t){
  }
  let dt=clamp(t-lastTick,0,250);lastTick=t;
  updateActivityFeed(t);
+ if(tryAutoRepot()){refreshDynamic();save();}
  if(state.active){
   state.progress+=dt/actionDurationMs()*100;
   if(state.progress>=100){state.progress-=100;complete()}
@@ -7714,19 +7864,19 @@ function handleDevAction(action){
  if(action==='set-level'){
   const lvl=devPositiveNumber('devLevel',99);
   if(!lvl||!Object.hasOwn(SKILLS,skill))return devStatus('Choose a valid skill and level.');
-  state.xp[skill]=xpForLevel(lvl);if(skill==='hitpoints')state.hp=maxHp();
+  state.xp[skill]=xpForLevel(lvl);state.ascension=normalizeAscension(state.ascension);state.hp=Math.min(state.hp,maxHp());if(skill==='hitpoints')state.hp=maxHp();
   return devRefresh(label(skill)+' set to level '+lvl+'.');
  }
  if(action==='add-xp'){
   const qty=devPositiveNumber('devXp',50000000);
   if(!qty||!Object.hasOwn(SKILLS,skill))return devStatus('Enter a valid XP amount.');
-  state.xp[skill]=Math.min(xpForLevel(99),(state.xp[skill]||0)+qty);
+  state.xp[skill]=(state.xp[skill]||0)+qty;
   if(skill==='hitpoints')state.hp=maxHp();
   return devRefresh(fmt(qty)+' XP added to '+label(skill)+'.');
  }
  if(action==='max-all'){
   if(!confirm('Set EVERY skill to level 99 on DEV?'))return;
-  for(const k of Object.keys(SKILLS))state.xp[k]=xpForLevel(99);
+  for(const k of Object.keys(SKILLS))state.xp[k]=Math.max(state.xp[k]||0,xpForLevel(99));
   state.hp=maxHp();return devRefresh('All Dev skills set to 99.');
  }
  if(action==='give-item'||action==='give-coins'){
@@ -7801,7 +7951,7 @@ async function boot(){
 }
 boot();
 // Expose test helpers for regression checks.
-window.IdleRPGDebug={enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
+window.IdleRPGDebug={ascensionPoints,ascensionThreshold,ascensionBonuses,buyAscension,buyAltar,altarCost,ASCENSION_PERKS,ASCENSION_ALTAR,maxHp,actionDurationMs,foodHeal,potionDuration,ascensionRecipeCost,tryAutoRepot,usePotion,restore,save,sellPrice,gainXp,catchUpOffline,enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
 
 </script>
 <script id="overnia-pwa-registration">
