@@ -2756,14 +2756,14 @@ const BOSS_PETS={
 };
 // v4.8: one cosmetic companion can be summoned at a time. Small passive bonuses.
 const PET_EFFECTS={
- 'Hillbreaker Giant':{attackPct:.015,description:'+1.5% melee accuracy'},
- 'Broodmother Vesha':{rangedPct:.015,description:'+1.5% ranged damage'},
- 'Hollow Magister':{magicPct:.015,description:'+1.5% magic damage'},
- 'Ashen Warlord':{strengthPct:.02,description:'+2% melee damage'},
- 'Stormwing Matriarch':{rangedAccuracy:4,description:'+4 ranged accuracy'},
- 'Astral Hierophant':{xpBonus:.01,description:'+1% training XP'},
- 'Belroth':{luckBonus:.01,description:'+1% loot luck'},
- 'Nyxara, the Rift Sovereign':{defencePct:.02,description:'+2% defence'}
+ 'Hillbreaker Giant':{petMeleeAccuracy:.05,description:'melee accuracy'},
+ 'Broodmother Vesha':{petRangedDamage:.05,description:'ranged damage'},
+ 'Hollow Magister':{petMagicDamage:.05,description:'magic damage'},
+ 'Ashen Warlord':{petMeleeDamage:.05,description:'melee damage'},
+ 'Stormwing Matriarch':{petRangedAccuracy:.05,description:'ranged accuracy'},
+ 'Astral Hierophant':{xpBonus:.05,description:'training XP'},
+ 'Belroth':{luckBonus:.05,description:'loot luck'},
+ 'Nyxara, the Rift Sovereign':{defencePct:.05,description:'defence'}
 };
 // Skilling companions use namespaced keys so existing boss saves stay intact.
 const SKILLING_PETS={
@@ -2779,24 +2779,45 @@ const SKILLING_PETS={
  enchanting:['Glimmerspark',1/10000,'🦋']
 };
 const ALL_PETS={...BOSS_PETS,...Object.fromEntries(Object.entries(SKILLING_PETS).map(([skill,pet])=>['skill:'+skill,pet]))};
-for(const skill of Object.keys(SKILLING_PETS))PET_EFFECTS['skill:'+skill]={[skill+'XpBonus']:.05,description:'+5% '+skill[0].toUpperCase()+skill.slice(1)+' XP'};
-function rollSkillingPet(skill){
- const pet=SKILLING_PETS[skill],key='skill:'+skill;
- if(!pet||state.pets?.[key]===pet[0]||Math.random()>=pet[1])return false;
+for(const skill of Object.keys(SKILLING_PETS))PET_EFFECTS['skill:'+skill]={[skill+'XpBonus']:.05,description:skill[0].toUpperCase()+skill.slice(1)+' XP'};
+// Collection Log is the persistent count; preserve all legacy name-only unlocks.
+function petCount(key){
+ const pet=ALL_PETS[key];if(!Object.hasOwn(ALL_PETS,key)||!pet)return 0;
+ const logged=Number(state.collectionLog?.[key]?.[pet[0]]);
+ return Math.max(state.pets?.[key]===pet[0]?1:0,Number.isFinite(logged)?Math.max(0,Math.floor(logged)):0);
+}
+function petEffectText(key){return `+${fmt(5*Math.max(1,petCount(key)))}% ${PET_EFFECTS[key].description}`;}
+function petOwnedText(key){const n=petCount(key);return n?`Owned ×${fmt(n)}`:'Not obtained';}
+function awardPet(key){
+ const pet=ALL_PETS[key];if(!pet)return false;
+ const previous=petCount(key),log=collectionLog();
+ if(!log[key]||typeof log[key]!=='object')log[key]={};
+ // Seed missing legacy count before adding this drop.
+ log[key][pet[0]]=previous;
  state.pets??={};state.pets[key]=pet[0];
  recordBossDrop(key,pet[0]);
- if(!offlineRunning){note(`🐾 PET UNLOCKED! ${pet[0]} — ${label(skill)} companion!`);toast(`🐾 New pet: ${pet[0]}!`);if(ui.view==='collection')renderCollectionMain();}
+ if(!offlineRunning){
+  const message=`${pet[0]} ×${fmt(petCount(key))} (${petEffectText(key)})`;
+  note(`🐾 ${previous?'PET UPGRADED':'PET UNLOCKED'}! ${message}`);
+  if(previous)showOverniaRareDrop(pet[0]);
+  toast(`🐾 ${message}`);renderPetStatus();
+  if(ui.view==='collection')renderCollectionMain();
+ }
  return true;
+}
+function rollSkillingPet(skill){
+ const pet=SKILLING_PETS[skill];
+ return !!pet&&Math.random()<pet[1]&&awardPet('skill:'+skill);
 }
 function activePetBoss(){
  const boss=state.activePet;
- return boss&&Object.hasOwn(ALL_PETS,boss)&&state.pets?.[boss]===ALL_PETS[boss][0]?boss:null;
+ return boss&&petCount(boss)>0?boss:null;
 }
 function renderPetStatus(){
  const host=document.getElementById('petStatus');if(!host)return;
  const boss=activePetBoss();
- host.textContent=boss?`${ALL_PETS[boss][2]} ${ALL_PETS[boss][0]} following`:'🐾 No pet summoned';
- host.title=boss?PET_EFFECTS[boss].description:'Unlock pets from bosses or skilling and summon them in Collection Log';
+ host.textContent=boss?`${ALL_PETS[boss][2]} ${ALL_PETS[boss][0]} ×${fmt(petCount(boss))} following`:'🐾 No pet summoned';
+ host.title=boss?petEffectText(boss):'Unlock pets from bosses or skilling and summon them in Collection Log';
 }
 function collectionLog(){
  if(!state.collectionLog||typeof state.collectionLog!=='object')state.collectionLog={};
@@ -2811,13 +2832,8 @@ function recordBossDrop(boss,item){
  return first;
 }
 function rollBossPet(m){
- const pet=BOSS_PETS[m.name];if(!pet||state.pets?.[m.name])return;
- if(Math.random()>=pet[1])return;
- state.pets??={};state.pets[m.name]=pet[0];
- recordBossDrop(m.name,pet[0]);
- note(`🐾 PET UNLOCKED! ${pet[0]} — companion of ${m.name}!`);
- showOverniaRareDrop(pet[0]);
- toast(`🐾 New pet: ${pet[0]}!`);
+ const pet=BOSS_PETS[m.name];
+ return !!pet&&Math.random()<pet[1]&&awardPet(m.name);
 }
 MONSTERS.push(...HUNT_BOSSES);
 // Appended only: old saves reference monsterIndex by numeric index.
@@ -4243,18 +4259,19 @@ const ASCENSION_PERKS={
 };
 // Resource sacrifices unlock after any skill reaches 99. All quantities are existing items.
 const ASCENSION_ALTAR=[
- {id:'stone',item:'Dragonite Ore',base:100000,perk:['block',1,'Flat damage block']},
+ {id:'stone',item:'Dragonite Ore',base:20000,perk:['block',1,'Flat damage block']},
  {id:'arcane',item:'Magic Logs',base:100000,perk:['magicDamage',.005,'Magic damage',1]},
- {id:'vitality',item:'Cooked Shark',base:10000,perk:['hp',10,'Max HP']},
- {id:'forge',item:'Dragonite Bar',base:100000,perk:['defence',1,'Armour defence']},
+ {id:'vitality',item:'Cooked Shark',base:5000,perk:['hp',10,'Max HP']},
+ {id:'forge',item:'Dragonite Bar',base:20000,perk:['defence',1,'Armour defence']},
  {id:'wisdom',item:'Coins',base:100000000,perk:['globalXp',.005,'Global XP',1]}
 ];
 const ASCENSION_CAPS={attackSpeed:.75,cookingSpeed:.75,smithingSaving:.5,craftingSaving:.5,fletchingSaving:.5,foodSaving:.5,ammoSaving:.5,magicSaving:.5};
-function ascensionThreshold(points){return Math.ceil(100000000*Math.expm1(points*Math.log1p(.1))-1e-6)}
+const ASCENSION_FIRST_XP=10000000, ASCENSION_GROWTH=.03, ALTAR_GROWTH=.03;
+function ascensionThreshold(points){return Math.max(0,Math.ceil(ASCENSION_FIRST_XP/ASCENSION_GROWTH*Math.expm1(points*Math.log1p(ASCENSION_GROWTH))-1e-6))}
 function ascensionPoints(skill,xp=state.xp[skill]){
  const excess=Math.max(0,(Number(xp)||0)-XP_CONFIG.xpToMax);
  if(!Number.isFinite(excess))return 0;
- let n=Math.max(0,Math.floor(Math.log1p(excess/100000000)/Math.log1p(.1)+1e-10));
+ let n=Math.max(0,Math.floor(Math.log1p(excess*ASCENSION_GROWTH/ASCENSION_FIRST_XP)/Math.log1p(ASCENSION_GROWTH)+1e-10));
  while(n>0&&ascensionThreshold(n)>excess)n--;
  while(ascensionThreshold(n+1)<=excess)n++;
  return n;
@@ -4269,7 +4286,7 @@ function normalizeAscension(raw){
  }
  return clean;
 }
-function normalizeAscensionAltar(raw){return Object.fromEntries(ASCENSION_ALTAR.map(a=>[a.id,Math.min(150,Math.max(0,Math.floor(Number(raw?.[a.id])||0)))]))}
+function normalizeAscensionAltar(raw){return Object.fromEntries(ASCENSION_ALTAR.map(a=>[a.id,Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(Number(raw?.[a.id])||0)))]))}
 function ascensionBonuses(){
  const a=state.ascension,b=state.ascensionAltar;
  if(ascensionBonuses.cache?.a===a&&ascensionBonuses.cache?.b===b&&ascensionBonuses.cache)return ascensionBonuses.cache.result;
@@ -4280,7 +4297,7 @@ function ascensionBonuses(){
  ascensionBonuses.cache={a,b,result};return result;
 }
 function asc(stat){return ascensionBonuses()[stat]||0}
-function altarCost(a){return Math.ceil(a.base*Math.pow(1.25,altarRank(a.id)))}
+function altarCost(a){return Math.ceil(a.base*Math.pow(1+ALTAR_GROWTH,altarRank(a.id))-1e-8)}
 function ascensionUnlocked(){return Object.keys(ASCENSION_PERKS).some(skill=>levelFromXp(state.xp[skill]||0)>=99)}
 function ascensionValue(perk,rank=1){return '+'+Number((perk[1]*rank*(perk[3]?100:1)).toFixed(2))+(perk[3]?'%':'')}
 function buyAscension(skill,i){
@@ -4771,9 +4788,10 @@ function gearMods(equipment=state.equipment){
   }
  }
  for(const skill of Object.keys(SKILLING_PETS))mods[skill+'XpBonus']??=0;
+ for(const k of ['petMeleeAccuracy','petMeleeDamage','petRangedAccuracy','petRangedDamage','petMagicDamage'])mods[k]=0;
  const summoned=activePetBoss();
  if(summoned)for(const [stat,value] of Object.entries(PET_EFFECTS[summoned])){
-  if(stat!=='description'&&Object.prototype.hasOwnProperty.call(mods,stat))mods[stat]+=value;
+  if(stat!=='description'&&Object.prototype.hasOwnProperty.call(mods,stat))mods[stat]+=value*petCount(summoned);
  }
  const perks=permanentBonuses();
  mods.xpBonus+=perks.globalXp+asc('globalXp');
@@ -5099,8 +5117,9 @@ function combatPreview(style,equipment=state.equipment,enemy=null,ammoName=state
   strikeMaxes=[baseMax];
  }
  const ascStyle=style==='ranged'?'ranged':style==='magic'?'magic':'melee';
- accuracy*=1+asc('globalAccuracy')+asc(ascStyle+'Accuracy');
- strikeMaxes=strikeMaxes.map(h=>Math.max(1,Math.floor(h*(1+asc('globalDamage')+asc(ascStyle+'Damage')))));
+ const petStyle=ascStyle[0].toUpperCase()+ascStyle.slice(1);
+ accuracy*=(1+asc('globalAccuracy')+asc(ascStyle+'Accuracy'))*(1+(mods['pet'+petStyle+'Accuracy']||0));
+ strikeMaxes=strikeMaxes.map(h=>Math.max(1,Math.floor(h*(1+asc('globalDamage')+asc(ascStyle+'Damage'))*(1+(mods['pet'+petStyle+'Damage']||0)))));
  baseMax=strikeMaxes.reduce((sum,n)=>sum+n,0);
  accuracy=clamp(accuracy,.12,.98);
  if(!enemy)return {baseMax,maxHit:baseMax,accuracy,strikeMaxes};
@@ -7152,13 +7171,13 @@ function renderCollectionMain(){
  const bosses=[...HUNT_BOSSES,RAID_WAVES.find(w=>w.name==='Belroth'),RIFT_WAVES.find(w=>w.boss)];
  const cards=bosses.map(b=>{
   const pet=BOSS_PETS[b.name],items=[...(b.bossGearDrops||[]).map(row=>row[0]),...(b.name==='Belroth'?RAID_CONFIG.chestRewards.map(row=>row[0]):b.name==='Nyxara, the Rift Sovereign'?RIFT_CONFIG.chestRewards.map(row=>row[0]):[]),pet[0]];
-  const found=items.filter(item=>(log[b.name]?.[item]||0)>0).length;
-  const petUnlocked=!!state.pets?.[b.name];
+  const found=items.filter(item=>item===pet[0]?petCount(b.name)>0:(log[b.name]?.[item]||0)>0).length;
+  const petUnlocked=petCount(b.name)>0;
   const summoned=activePetBoss()===b.name;
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${esc(b.name)}</strong><span class="recipe-badge">${found}/${items.length}</span></div>
    <div class="small muted">Combat Lv ${b.level} · ${fmt(state.stats.kills[b.name]||0)} kills</div>
-   <div class="collection-pet ${petUnlocked?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petUnlocked?'Unlocked':'Not obtained'} <span class="muted">(1 in ${fmt(Math.round(1/pet[1]))})</span>
-   <div class="pet-effect">✨ ${esc(PET_EFFECTS[b.name].description)} · Passive while summoned</div>
+   <div class="collection-pet ${petUnlocked?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(b.name)} <span class="muted">(1 in ${fmt(Math.round(1/pet[1]))})</span>
+   <div class="pet-effect">✨ ${esc(petEffectText(b.name))} · +5% per copy · While summoned</div>
    ${petUnlocked?`<button type="button" data-pet-summon="${esc(b.name)}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div>
    <div class="collection-items">${items.filter(x=>x!==pet[0]).map(item=>`<div class="collection-item ${log[b.name]?.[item]?'owned':''}"><span>${log[b.name]?.[item]?'✓':'◇'} ${esc(item)}</span><strong>${fmt(log[b.name]?.[item]||0)}</strong></div>`).join('')}</div>
   </article>`;
@@ -7167,20 +7186,20 @@ function renderCollectionMain(){
   const pet=BOSS_PETS[entry.boss];
   const unique=entry.config.chestRewards.map(r=>r[0]);
   const found=unique.filter(item=>(log[entry.boss]?.[item]||0)>0).length;
-  const owned=!!state.pets?.[entry.boss];
+  const owned=petCount(entry.boss)>0;
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${esc(entry.name)}</strong><span class="recipe-badge">${found+(owned?1:0)}/${unique.length+1} collected</span></div>
    <div class="small muted">${fmt(entry.raid?.completions||0)} clears · ${fmt(state.stats.kills[entry.boss]||0)} boss kills</div>
    <div class="collection-items">${unique.map(item=>`<div class="collection-item ${log[entry.boss]?.[item]?'owned':''}"><span>${log[entry.boss]?.[item]?'✓':'◇'} ${esc(item)}</span><strong>${fmt(log[entry.boss]?.[item]||0)}</strong></div>`).join('')}</div>
-   <div class="collection-pet ${owned?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${owned?'Unlocked':'Not obtained'} · 1/${fmt(Math.round(1/pet[1]))}</div></article>`;
+   <div class="collection-pet ${owned?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(entry.boss)} · ${esc(petEffectText(entry.boss))} · 1/${fmt(Math.round(1/pet[1]))}</div></article>`;
  }).join('');
  const skillEntries=Object.entries(SKILLING_PETS).sort(([a],[b])=>a.localeCompare(b));
- const skillFound=skillEntries.filter(([skill,pet])=>state.pets?.['skill:'+skill]===pet[0]).length;
+ const skillFound=skillEntries.filter(([skill])=>petCount('skill:'+skill)>0).length;
  const skillCards=skillEntries.map(([skill,pet])=>{
-  const key='skill:'+skill,owned=state.pets?.[key]===pet[0],summoned=activePetBoss()===key;
-  return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${SKILLS[skill].icon} ${esc(label(skill))}</strong><span class="recipe-badge">${owned?'1/1':'0/1'}</span></div><div class="small muted">${fmt(state.stats.bySkill[skill]||0)} lifetime actions · 1 in ${fmt(Math.round(1/pet[1]))} per completed action</div><div class="collection-pet ${owned?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${owned?'Unlocked':'Not obtained'}<div class="pet-effect">✨ ${esc(PET_EFFECTS[key].description)} · Passive while summoned</div>${owned?`<button type="button" data-pet-summon="${key}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div><button type="button" data-nav="${skill}">Train ${esc(label(skill))}</button></article>`;
+  const key='skill:'+skill,owned=petCount(key)>0,summoned=activePetBoss()===key;
+  return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${SKILLS[skill].icon} ${esc(label(skill))}</strong><span class="recipe-badge">${owned?'1/1':'0/1'}</span></div><div class="small muted">${fmt(state.stats.bySkill[skill]||0)} lifetime actions · 1 in ${fmt(Math.round(1/pet[1]))} per completed action</div><div class="collection-pet ${owned?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(key)}<div class="pet-effect">✨ ${esc(petEffectText(key))} · +5% per copy · While summoned</div>${owned?`<button type="button" data-pet-summon="${key}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div><button type="button" data-nav="${skill}">Train ${esc(label(skill))}</button></article>`;
  }).join('');
- const total=Object.entries(ALL_PETS).filter(([key,pet])=>state.pets?.[key]===pet[0]).length;
- el('main').innerHTML=`<div class="heading"><div><div class="eyebrow">Boss hunting &amp; skilling</div><h2>🐾 Collection Log</h2><p class="section-description">Track unique boss loot and unlock named boss and skilling companions. Pets are permanent collectibles and do not take bank space. Summon one companion at a time for a small passive bonus.</p></div></div><div class="info-box">🐾 Pets unlocked: <strong>${total}/${Object.keys(ALL_PETS).length}</strong> · Active: <strong>${activePetBoss()?esc(ALL_PETS[activePetBoss()][0]):'None'}</strong> · Collection tracks new drops only.</div><h3 class="section-title">🛠️ Skilling Pets · ${skillFound}/${skillEntries.length}</h3><div class="skill-cards">${skillCards}</div><h3 class="section-title">🏰 Raid Collection Logs</h3><div class="skill-cards">${raidLogCards}</div><h3 class="section-title">⚔️ Boss Collection Log</h3><div class="skill-cards">${cards}</div>`;
+ const total=Object.keys(ALL_PETS).filter(key=>petCount(key)>0).length;
+ el('main').innerHTML=`<div class="heading"><div><div class="eyebrow">Boss hunting &amp; skilling</div><h2>🐾 Collection Log</h2><p class="section-description">Track unique boss loot and unlock named boss and skilling companions. Pets are permanent collectibles and do not take bank space. Summon one companion at a time. Every copy adds +5% to its bonus, with no copy limit.</p></div></div><div class="info-box">🐾 Pets unlocked: <strong>${total}/${Object.keys(ALL_PETS).length}</strong> · Active: <strong>${activePetBoss()?esc(ALL_PETS[activePetBoss()][0]):'None'}</strong> · Total copies: <strong>${fmt(Object.keys(ALL_PETS).reduce((sum,key)=>sum+petCount(key),0))}</strong>.</div><h3 class="section-title">🛠️ Skilling Pets · ${skillFound}/${skillEntries.length}</h3><div class="skill-cards">${skillCards}</div><h3 class="section-title">🏰 Raid Collection Logs</h3><div class="skill-cards">${raidLogCards}</div><h3 class="section-title">⚔️ Boss Collection Log</h3><div class="skill-cards">${cards}</div>`;
 }
 
 let ascensionTab='skills',ascensionSelected='mining';
@@ -7190,7 +7209,7 @@ function renderAscension(){
  const tabButtons=`<div class="asc-tabs"><button data-asc-tab="skills" class="${ascensionTab==='skills'?'selected':''}">Skill Ascension</button><button data-asc-tab="altar" class="${ascensionTab==='altar'?'selected':''}">Altar of Ascension</button></div>`;
  let body='';
  if(ascensionTab==='altar'){
-  body=`<section class="info-box"><h3>Altar of Ascension</h3><p>Offer resources for permanent bonuses. Each purchase increases its own price by 25%.</p>${unlocked?'':'<p>Requires any skill at level 99.</p>'}${ASCENSION_ALTAR.map(a=>{
+  body=`<section class="info-box"><h3>Altar of Ascension</h3><p>Offer resources for permanent bonuses. Each purchase increases its own price by ${ALTAR_GROWTH*100}%.</p>${unlocked?'':'<p>Requires any skill at level 99.</p>'}${ASCENSION_ALTAR.map(a=>{
    const n=altarRank(a.id),cost=altarCost(a),afford=unlocked&&Number.isSafeInteger(cost)&&count(a.item)>=cost;
    return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(a.perk[2])} · ${ascensionValue(a.perk)}</strong><small>Rank ${fmt(n)} · Total ${ascensionValue(a.perk,n)}</small><small class="asc-amount">${fmt(cost)} ${a.item==='Coins'?'GP':esc(a.item)} · Owned ${fmt(count(a.item))}</small></div><button data-asc-altar="${a.id}" ${afford?'':'disabled'}>Sacrifice</button></div>`;
   }).join('')}</section>`;
@@ -7199,7 +7218,7 @@ function renderAscension(){
   const progress=clamp((excess-current)/Math.max(1,next-current)*100,0,100);
   body=`<div class="asc-skill-grid">${Object.keys(ASCENSION_PERKS).sort((a,b)=>label(a).localeCompare(label(b))).map(k=>{const left=ascensionPoints(k)-ascensionRanks(k).reduce((a,b)=>a+b,0);return `<button data-asc-skill="${k}" class="${k===skill?'selected':''}"><span>${SKILLS[k].icon} ${label(k)}</span><small>${levelFromXp(state.xp[k]||0)<99?'🔒':fmt(left)+' AP'}</small></button>`}).join('')}</div><section class="info-box"><h3>${SKILLS[skill].icon} ${label(skill)} Ascension</h3><p>${open?`<strong>${fmt(available)} available AP</strong> · ${fmt(points)} lifetime AP`:'Unlocks at level 99'}</p><small class="asc-amount">${open?`${fmt(excess-current)} / ${fmt(next-current)} XP to next point`:`${fmt(Math.max(0,XP_CONFIG.xpToMax-xp))} XP to level 99`}</small><div class="xpbar"><div class="fill" style="width:${open?progress:clamp(xp/XP_CONFIG.xpToMax*100,0,100)}%"></div></div>${perks.map((p,i)=>{const cap=ASCENSION_CAPS[p[0]],capped=cap!==undefined&&asc(p[0])>=cap-1e-9;return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(p[2])} · ${ascensionValue(p)}</strong><small>Rank ${fmt(ranks[i])} · From this skill ${ascensionValue(p,ranks[i])}</small>${cap?`<small>Combined cap ${Number((cap*100).toFixed(2))}%${capped?' · Reached':''}</small>`:''}</div><button data-asc-buy="${skill}:${i}" ${open&&available>0&&!capped?'':'disabled'}>+1 AP</button></div>`}).join('')}</section>`;
  }
- const html=`<div class="heading"><div><div class="eyebrow">Endgame progression</div><h2>✦ Ascension</h2><p class="section-description">Keep your levels and equipment. Earn permanent upgrades with XP beyond level 99.</p></div></div>${tabButtons}${body}<p class="small subdued">Upgrades are permanent. First AP: 10m XP beyond level 99; each subsequent point costs 10% more. Existing XP counts automatically.</p>`;
+ const html=`<div class="heading"><div><div class="eyebrow">Endgame progression</div><h2>✦ Ascension</h2><p class="section-description">Keep your levels and equipment. Earn permanent upgrades with XP beyond level 99.</p></div></div>${tabButtons}${body}<p class="small subdued">Upgrades are permanent. First AP: 10m XP beyond level 99; each subsequent point costs ${ASCENSION_GROWTH*100}% more. Existing XP counts automatically.</p>`;
  if(main.ascensionMarkup!==html||!main.querySelector('.asc-tabs')){main.innerHTML=html;main.ascensionMarkup=html;}
 }
 document.addEventListener('click',event=>{
@@ -7398,7 +7417,7 @@ function handleClick(e){
  if(b.hasAttribute('data-combat-region'))return travelToOvernia(b.dataset.combatRegion);
  if(b.hasAttribute('data-pet-summon')){
   const boss=b.dataset.petSummon;
-  if(!Object.hasOwn(ALL_PETS,boss)||state.pets?.[boss]!==ALL_PETS[boss][0])return;
+  if(!Object.hasOwn(ALL_PETS,boss)||!petCount(boss))return;
   state.activePet=activePetBoss()===boss?null:boss;
   save();renderPetStatus();renderCollectionMain();
   toast(state.activePet?`🐾 ${ALL_PETS[boss][0]} is following you!`:'🐾 Companion dismissed');
@@ -7727,7 +7746,7 @@ function selectResumeView(){
  if(el('bankItemSheet')?.open)el('bankItemSheet').close();
 }
 function offlineSnapshot(){
- return {bank:{...state.bank,...state.potions},xp:{...state.xp},kills:{...state.stats.kills},pets:{...state.pets},combat:combatLevel(),
+ return {bank:{...state.bank,...state.potions},xp:{...state.xp},kills:{...state.stats.kills},pets:Object.fromEntries(Object.keys(ALL_PETS).map(key=>[key,petCount(key)])),combat:combatLevel(),
          level:Object.fromEntries(Object.keys(state.xp).map(k=>[k,levelFromXp(state.xp[k]||0)]))};
 }
 const afkDuration=seconds=>{
@@ -7759,7 +7778,7 @@ function showOfflineReport(before,seconds,rewarded,actionName,actions){
  el('afkReport').innerHTML=`<div class="afk-hero"><div class="subdued small">TIME AWAY</div><div class="afk-time">${afkDuration(seconds)}</div><strong>${esc(actionName)}</strong><p class="small subdued">${fmt(actions)} actions completed · ${afkDuration(rewarded)} rewarded${seconds>rewarded?' (24-hour limit)':''}</p></div>`+
  afkSection('🎒 Items collected',added.filter(([n])=>!NONTRADEABLE_ITEMS.has(n)).map(([n,v])=>afkCard(n,v)))+
  afkSection('💠 Soul Gems & Shards found (soulbound)',added.filter(([n])=>NONTRADEABLE_ITEMS.has(n)).map(([n,v])=>afkCard(n,v)))+
- afkSection('🐾 New pets unlocked',Object.entries(after.pets).filter(([key,name])=>before.pets?.[key]!==name&&ALL_PETS[key]?.[0]===name).map(([key,name])=>`<div class="afk-item"><span>${ALL_PETS[key][2]}</span><div class="detail">${esc(name)}</div><b>Unlocked</b></div>`))+
+ afkSection('🐾 Pets found',Object.entries(after.pets).filter(([key,n])=>n>(before.pets?.[key]||0)).map(([key,n])=>`<div class="afk-item"><span>${ALL_PETS[key][2]}</span><div class="detail">${esc(ALL_PETS[key][0])} · ${esc(petEffectText(key))}</div><b>+${fmt(n-(before.pets?.[key]||0))} · ×${fmt(n)}</b></div>`))+
  afkSection('✨ Experience earned',xp.map(([n,v])=>`<div class="afk-item"><span>${SKILLS[n]?.icon||'⭐'}</span><div class="detail">${esc(label(n))}</div><b>+${Number(v.toFixed(2)).toLocaleString('en-US')} XP</b></div>`))+
  afkSection('🎉 Level ups',levels.map(([n,a,b])=>`<div class="afk-item"><span>${SKILLS[n]?.icon||'⭐'}</span><div class="detail">${esc(label(n))}</div><b>Lv ${a} → ${b}</b></div>`))+
  (after.combat>before.combat?`<div class="info-box">⚔️ Combat Level ${before.combat} → <strong>${after.combat}</strong></div>`:'')+
