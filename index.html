@@ -4073,6 +4073,7 @@ const SELL_VALUE_MULTIPLIERS={
  Equipment:1.6,Potions:1.8,Loot:2.0,'Rare Drops':1.5
 };
 function baseSellPrice(item){
+ if(['Sovereign Visor','Sovereign Carapace','Sovereign Greaves'].includes(item))return 3000000;
  if(Object.prototype.hasOwnProperty.call(ENCHANTED_SELL_FLOORS,item))return ENCHANTED_SELL_FLOORS[item];
  if(Object.prototype.hasOwnProperty.call(JEWELLERY_SELL_FLOORS,item))return JEWELLERY_SELL_FLOORS[item];
  const shop=SHOP_ITEMS.find(x=>x.name===item);
