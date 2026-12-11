@@ -4345,16 +4345,16 @@ function potionDuration(pot){return pot.duration*(1+asc('potionDuration'))}
 
 // Town production is buffered independently of the bank; max 24 hours per building.
 const TOWN_BUILDINGS=[
- {id:'mine',name:'Mine',icon:'⛏️',cost:{'Copper Ore':1000,'Iron Ore':500,'Logs':500,Coins:25000},output:'Coal',rate:120},
+ {id:'mine',name:'Mine',icon:'⛏️',cost:{'Copper Ore':1000,'Iron Ore':500,'Logs':500,Coins:25000},output:'Dragonite Ore',rate:120},
  {id:'lumber',name:'Lumber Mill',icon:'🪵',cost:{'Oak Logs':1000,'Willow Logs':500,'Iron Bar':150,Coins:25000},output:'Magic Logs',rate:60},
- {id:'dock',name:'Fishing Dock',icon:'🎣',cost:{'Willow Logs':1000,'Cooked Trout':500,'Iron Bar':150,Coins:25000},output:'Shark',rate:60},
+ {id:'dock',name:'Fishing Dock',icon:'🎣',cost:{'Willow Logs':1000,'Cooked Trout':500,'Iron Bar':150,Coins:25000},output:'Cooked Shark',rate:60},
  {id:'forge',name:'Blacksmith',icon:'⚒️',cost:{'Iron Bar':1000,'Coal':2000,'Dragonite Bar':100,Coins:100000},bonus:'defence',amount:3,desc:'+3 flat armour defence per level'},
  {id:'library',name:'Library',icon:'📚',cost:{'Maple Logs':1000,'Flax':500,'Relic Fragment':250,Coins:75000},bonus:'globalXp',amount:.005,desc:'+0.5% global XP per level'},
- {id:'guild',name:"Adventurer's Guild",icon:'⚔️',cost:{'Steel Bar':500,'Cooked Shark':500,'Relic Fragment':500,Coins:150000},output:'Soul Shard',rate:15},
- {id:'treasury',name:'Treasury',icon:'🪙',cost:{'Gold Bar':500,'Limestone':1000,Coins:250000},output:'Coins',rate:5000},
+ {id:'guild',name:'Smeltery',icon:'🔥',cost:{'Steel Bar':500,'Cooked Shark':500,'Relic Fragment':500,Coins:150000},output:'Dragonite Bar',rate:10},
+ {id:'treasury',name:'Treasury',icon:'🪙',cost:{'Gold Bar':500,'Limestone':1000,Coins:250000},output:'Coins',rate:100000},
  {id:'temple',name:'Temple',icon:'🏛️',cost:{'Limestone':1500,'Ancient Crystal':300,'Relic Fragment':500,Coins:150000},bonus:'hp',amount:10,desc:'+10 max HP per level'}
 ];
-const TOWN_MAX_LEVEL=10,TOWN_COST_GROWTH=1.65,TOWN_STORAGE_HOURS=24;
+const TOWN_MAX_LEVEL=20,TOWN_COST_GROWTH=1.65,TOWN_LATE_COST_GROWTH=1.25,TOWN_STORAGE_HOURS=24;
 function townState(){
  if(!state.town||typeof state.town!=='object'||Array.isArray(state.town))state.town={};
  if(!state.town.buildings||typeof state.town.buildings!=='object'||Array.isArray(state.town.buildings))state.town.buildings={};
@@ -4367,7 +4367,7 @@ function townBonus(stat){
  if(stat==='globalXp')v+=Object.keys(ARCH_RELICS).filter(k=>state.town?.museum?.[k]===true).length*.005;
  return v;
 }
-function townCost(b){return Object.fromEntries(Object.entries(b.cost).map(([item,n])=>[item,Math.ceil(n*Math.pow(TOWN_COST_GROWTH,townRank(b.id)))]))}
+function townCost(b){const rank=townRank(b.id),scale=Math.pow(TOWN_COST_GROWTH,Math.min(rank,9))*Math.pow(TOWN_LATE_COST_GROWTH,Math.max(0,rank-9));return Object.fromEntries(Object.entries(b.cost).map(([item,n])=>[item,Math.ceil(n*scale)]))}
 function townStock(b,now=Date.now()){
  const rank=townRank(b.id);if(!b.output||!rank)return 0;
  const rec=state.town?.buildings?.[b.id]||{},rate=b.rate*rank,cap=rate*TOWN_STORAGE_HOURS;
