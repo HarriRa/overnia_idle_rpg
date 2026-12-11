@@ -585,6 +585,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 .recipe-stock-item{font-size:10px;color:#cfdbc7}
 .recipe-stock-item strong{font-size:11px;color:#b9e5ab}
 .recipe-card .requirements{display:none}
+.recipe-card .town-requirements{display:grid;gap:4px;grid-template-columns:1fr}.town-requirements .ingredient{display:flex;justify-content:space-between;gap:8px;white-space:normal;padding:5px 7px;font-size:12px}.town-requirements .ingredient b{white-space:nowrap;font-variant-numeric:tabular-nums}
 .recipe-card .recipe-bottom{margin:0;display:flex;align-items:center;justify-content:space-between}
 .recipe-card .recipe-bottom .recipe-badge{font-size:10px;padding:2px 6px;background:#1c2b22}
 .recipe-card .recipe-bottom button{font-size:11px;padding:5px 10px;white-space:nowrap;min-width:69px}
@@ -2018,7 +2019,7 @@ body.mobile-equipment[data-equipment-origin="menu"] #mobileEquipmentBack{display
 .mobile-brand{display:flex;align-items:center;gap:9px;margin:0 2px 9px}
 .mobile-brand h1{font-family:Georgia,serif;color:#f3d69a;font-size:20px;line-height:1.1;margin:0}
 .mobile-primary-nav,.mobile-skill-grid,#mobileAdventureNav{display:grid;gap:6px}
-.mobile-primary-nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+.mobile-primary-nav{grid-template-columns:repeat(5,minmax(0,1fr))}
 #mobileAdventureNav{grid-template-columns:repeat(5,minmax(0,1fr))}
 .asc-skill-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:10px 0}.asc-skill-grid button{min-width:0;text-align:left;white-space:normal;display:flex;justify-content:space-between;align-items:center;gap:4px;padding:8px}.asc-skill-grid button.selected{border-color:#e0bb71;background:#405139}.asc-upgrade{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid #6f765a;border-radius:9px;margin:6px 0;min-width:0}.asc-upgrade button{flex:none;min-height:40px}.asc-upgrade small{display:block;overflow-wrap:anywhere}.asc-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}.asc-tabs button.selected{border-color:#e0bb71;background:#405139}.asc-detail{min-width:0}.asc-amount{font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .mobile-skill-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -2240,7 +2241,19 @@ const NONTRADEABLE_ITEMS=new Set([...SOUL_GEMS.map(x=>x.name),'Soul Shard']);
 const isTradeable=item=>!NONTRADEABLE_ITEMS.has(item);
 const TREASURE_CHANCE = GAME_CONFIG.treasureChance;
 const A=(name,output,level,xp,cost={},category='General',options={})=>({name,output,level,xp,cost,category,...options});
+const ARCH_DIGS=[
+ ['Hearthwick Foundations','Hearthwick',1,22,1,'Copper Hearth Seal','🪙',1/450],
+ ['Elderbough Burial Mound','Elderbough',10,48,1,'Heartwood Idol','🗿',1/650],
+ ['Stonewake Ruins','Stonewake',25,88,2,'Giant King Tablet','📜',1/900],
+ ['Ironhollow Vault','Ironhollow',40,145,2,'Dwarven Forge Relic','⚒️',1/1200],
+ ['Mirefen Sunken Temple','Mirefen',55,210,3,'Sunken Moon Chalice','🏺',1/1500],
+ ['Starfall Observatory','Starfall',70,310,4,'Astral Compass','🧭',1/1800],
+ ['Highspire Dragon Tomb','Highspire',85,440,5,'Dragon Emperor Mask','🐉',1/2200],
+ ['Veilreach Lost Citadel','Veilreach',95,600,6,'Riftheart Relic','💠',1/3000]
+];
+const ARCH_RELICS=Object.fromEntries(ARCH_DIGS.map(d=>[d[5],d]));
 const SKILLS = {
+ archaeology:{icon:'🏺',description:'Excavate ancient ruins for Relic Fragments and unique museum artifacts. Donate relics in your town for permanent global XP.',actions:ARCH_DIGS.map(d=>A(d[0],'Relic Fragment',d[2],d[3],{},'Excavation sites',{quantity:d[4],chanceBonus:{item:d[5],chance:d[7]},archRegion:d[1]}))},
  woodcutting:{icon:'🪓',description:'Gather wood for cooking fires, shields, bows, and workshop recipes.',actions:[
    A('Normal Tree','Logs',1,15),A('Oak Tree','Oak Logs',10,38),
    A('Willow Tree','Willow Logs',25,68),A('Maple Tree','Maple Logs',40,98),
@@ -2777,7 +2790,8 @@ const SKILLING_PETS={
  agriculture:['Mossbun',1/10000,'🐇'],
  fletching:['Quillwing',1/10000,'🦉'],
  alchemy:['Bubblemire',1/10000,'🐸'],
- enchanting:['Glimmerspark',1/10000,'🦋']
+ enchanting:['Glimmerspark',1/10000,'🦋'],
+ archaeology:['Dustwhisk',1/10000,'🦡']
 };
 const ALL_PETS={...BOSS_PETS,...Object.fromEntries(Object.entries(SKILLING_PETS).map(([skill,pet])=>['skill:'+skill,pet]))};
 for(const skill of Object.keys(SKILLING_PETS))PET_EFFECTS['skill:'+skill]={[skill+'XpBonus']:.05,description:skill[0].toUpperCase()+skill.slice(1)+' XP'};
@@ -3484,6 +3498,7 @@ function labelSkillForQuest(skill){return skill.charAt(0).toUpperCase()+skill.sl
 function fmtQuestTarget(n){return Number(n).toLocaleString('en-US')}
 const JOURNAL_EXTRA_QUESTS=[
  // Every main non-combat skill has a short-to-long chain of repeatable activity goals.
+ ...skillMilestones('archaeology','Gathering',[[100,500,850,2],[500,2400,4500,4,'Verdant Soul Gem'],[2000,10000,21000,3,'Azure Soul Gem']]),
  ...skillMilestones('woodcutting','Gathering',[[100,500,850,2],[500,2400,4500,4,'Verdant Soul Gem'],[2000,10000,21000,3,'Azure Soul Gem']]),
  ...skillMilestones('fishing','Gathering',[[100,500,850,2],[500,2400,4500,4,'Verdant Soul Gem'],[2000,10000,21000,3,'Azure Soul Gem']]),
  ...skillMilestones('mining','Gathering',[[100,650,900,3],[500,3000,5000,4,'Verdant Soul Gem'],[2000,12000,22000,3,'Azure Soul Gem']]),
@@ -3980,6 +3995,7 @@ function overniaRpgAssetIcon(item){
 }
 
 function itemIcon(item){
+ if(item==='Relic Fragment')return '🏺';if(Object.hasOwn(ARCH_RELICS,item))return ARCH_RELICS[item][6];
  const rpgArt=overniaRpgAssetIcon(item);if(rpgArt)return rpgArt;
  const batch3Art=batch3Illustration(item);if(batch3Art)return batch3Art;
  const batch2Art=batch2Illustration(item);if(batch2Art)return batch2Art;
@@ -4057,6 +4073,7 @@ function itemIcon(item){
  return ({Food:'🍲',Equipment:'🛡️',Materials:'🧵','Rare Drops':'🏺',Loot:'🦴',Farming:'🌱',Seeds:'🌰',Wood:'🪵',Bars:'🧱',Ores:'🪨',Ammunition:'🏹',Gems:'💎',Potions:'🧪'})[cat]||'🧩';
 }
 function itemCategory(item){
+ if(Object.hasOwn(ARCH_RELICS,item))return 'Rare Drops';
  if(item===RAID_CONFIG.chest||item===RIFT_CONFIG.chest||item==='Belroth Amulet Core'||item==='Belroth Ring Core'||item.includes('(Unf)'))return 'Rare Drops';if(item==='Coins')return 'Currency';if(item==='Soul Shard')return 'Soul Shards';if(NONTRADEABLE_ITEMS.has(item))return 'Soul Gems';if(item in RANGED_AMMO)return 'Ammunition';if(item in EQUIPMENT)return 'Equipment';
  if(Object.values(SPECIAL_COMPONENT_DROPS).some(drop=>drop.item===item||drop.extraItem===item))return 'Rare Drops';
  if(item in POTIONS)return 'Potions';if(item in FOOD)return 'Food';
@@ -4241,6 +4258,7 @@ const emptyStats=()=>({bySkill:{},produced:{},kills:{},logsBurned:0,treasures:0,
 // Ascension: unspent points are derived from lifetime XP, never minted twice.
 // Entries: [stat key, amount per rank, display name, percent?].
 const ASCENSION_PERKS={
+ archaeology:[['archaeologyYield',.01,'Extra relic fragments',1],['globalXp',.005,'Global XP',1],['globalAccuracy',.005,'Global accuracy',1]],
  mining:[['miningYield',.01,'Extra ore',1],['block',1,'Flat damage block'],['defence',2,'Armour defence']],
  woodcutting:[['woodcuttingYield',.01,'Extra logs',1],['rangedDamage',.005,'Ranged damage',1],['attackSpeed',.005,'Attack speed',1]],
  fishing:[['fishingYield',.01,'Extra fish',1],['hp',10,'Max HP'],['foodHealing',.01,'Food healing',1]],
@@ -4325,7 +4343,57 @@ function ascensionRecipeCost(skill,cost){
 function foodHeal(item){return Math.max(0,Math.floor((FOOD[item]||0)*(1+asc('foodHealing'))))}
 function potionDuration(pot){return pot.duration*(1+asc('potionDuration'))}
 
+// Town production is buffered independently of the bank; max 24 hours per building.
+const TOWN_BUILDINGS=[
+ {id:'mine',name:'Mine',icon:'⛏️',cost:{'Copper Ore':1000,'Iron Ore':500,'Logs':500,Coins:25000},output:'Coal',rate:120},
+ {id:'lumber',name:'Lumber Mill',icon:'🪵',cost:{'Oak Logs':1000,'Willow Logs':500,'Iron Bar':150,Coins:25000},output:'Magic Logs',rate:60},
+ {id:'dock',name:'Fishing Dock',icon:'🎣',cost:{'Willow Logs':1000,'Cooked Trout':500,'Iron Bar':150,Coins:25000},output:'Shark',rate:60},
+ {id:'forge',name:'Blacksmith',icon:'⚒️',cost:{'Iron Bar':1000,'Coal':2000,'Dragonite Bar':100,Coins:100000},bonus:'defence',amount:3,desc:'+3 flat armour defence per level'},
+ {id:'library',name:'Library',icon:'📚',cost:{'Maple Logs':1000,'Flax':500,'Relic Fragment':250,Coins:75000},bonus:'globalXp',amount:.005,desc:'+0.5% global XP per level'},
+ {id:'guild',name:"Adventurer's Guild",icon:'⚔️',cost:{'Steel Bar':500,'Cooked Shark':500,'Relic Fragment':500,Coins:150000},output:'Soul Shard',rate:15},
+ {id:'treasury',name:'Treasury',icon:'🪙',cost:{'Gold Bar':500,'Limestone':1000,Coins:250000},output:'Coins',rate:5000},
+ {id:'temple',name:'Temple',icon:'🏛️',cost:{'Limestone':1500,'Ancient Crystal':300,'Relic Fragment':500,Coins:150000},bonus:'hp',amount:10,desc:'+10 max HP per level'}
+];
+const TOWN_MAX_LEVEL=10,TOWN_COST_GROWTH=1.65,TOWN_STORAGE_HOURS=24;
+function townState(){
+ if(!state.town||typeof state.town!=='object'||Array.isArray(state.town))state.town={};
+ if(!state.town.buildings||typeof state.town.buildings!=='object'||Array.isArray(state.town.buildings))state.town.buildings={};
+ if(!state.town.museum||typeof state.town.museum!=='object'||Array.isArray(state.town.museum))state.town.museum={};
+ return state.town;
+}
+function townRank(id){return Math.max(0,Math.min(TOWN_MAX_LEVEL,Math.floor(Number(state.town?.buildings?.[id]?.rank)||0)))}
+function townBonus(stat){
+ let v=0;for(const b of TOWN_BUILDINGS)if(b.bonus===stat)v+=townRank(b.id)*b.amount;
+ if(stat==='globalXp')v+=Object.keys(ARCH_RELICS).filter(k=>state.town?.museum?.[k]===true).length*.005;
+ return v;
+}
+function townCost(b){return Object.fromEntries(Object.entries(b.cost).map(([item,n])=>[item,Math.ceil(n*Math.pow(TOWN_COST_GROWTH,townRank(b.id)))]))}
+function townStock(b,now=Date.now()){
+ const rank=townRank(b.id);if(!b.output||!rank)return 0;
+ const rec=state.town?.buildings?.[b.id]||{},rate=b.rate*rank,cap=rate*TOWN_STORAGE_HOURS;
+ const stamp=Number(rec.at);const hours=Number.isFinite(stamp)&&stamp>0?Math.max(0,now-stamp)/3600000:0;
+ return Math.min(cap,Math.max(0,Number(rec.stock)||0)+Math.min(TOWN_STORAGE_HOURS,hours)*rate);
+}
+function upgradeTown(id){
+ const b=TOWN_BUILDINGS.find(x=>x.id===id);if(!b||offlineRunning||townRank(id)>=TOWN_MAX_LEVEL)return false;
+ const cost=townCost(b);if(!canPay(cost))return false;
+ const before=maxHp(),now=Date.now(),stock=townStock(b,now),rank=townRank(id)+1;
+ for(const [item,n] of Object.entries(cost))add(item,-n);
+ townState().buildings[id]={rank,stock,at:now};state.hp=Math.min(maxHp(),state.hp+maxHp()-before);
+ note('🏘️ '+b.name+' upgraded to level '+rank);save();refreshDynamic();return true;
+}
+function claimTown(id){
+ const b=TOWN_BUILDINGS.find(x=>x.id===id);if(!b?.output||offlineRunning||!townRank(id))return false;
+ const now=Date.now(),stock=townStock(b,now),qty=Math.floor(stock);if(!qty||!add(b.output,qty))return false;
+ const rec=townState().buildings[id];rec.stock=stock-qty;rec.at=now;
+ note('🏘️ Collected '+fmt(qty)+' '+(b.output==='Coins'?'GP':b.output)+' from '+b.name);save();refreshDynamic();return true;
+}
+function donateRelic(item){
+ if(!Object.hasOwn(ARCH_RELICS,item)||offlineRunning||state.town?.museum?.[item]===true||count(item)<1)return false;
+ add(item,-1);townState().museum[item]=true;note('🏛️ Donated '+item+' · permanent +0.5% global XP');save();refreshDynamic();return true;
+}
 function newGame(){return {
+ town:{buildings:{},museum:{}},
  ascension:{},ascensionAltar:{},
  xp:Object.fromEntries(Object.keys(SKILLS).map(x=>[x,0])),
  coins:250,bank:{'Soul Shard':10},potions:{},bankTabs:[],bankAssignments:{},equipment:Object.fromEntries(EQUIP_SLOTS.map(x=>[x,null])),
@@ -4475,7 +4543,7 @@ const levelFromXp=xp=>{
  return low;
 };
 const label=s=>SKILLS[s]?.name||s.replace(/^./,c=>c.toUpperCase());
-const maxHp=()=>Math.floor(levelFromXp(state.xp.hitpoints||0)*10+asc('hp'));
+const maxHp=()=>Math.floor(levelFromXp(state.xp.hitpoints||0)*10+asc('hp')+townBonus('hp'));
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 function combatLevel(){
  // Defence and HP always count. The best of melee (Attack + Strength),
@@ -4795,9 +4863,10 @@ function gearMods(equipment=state.equipment){
   if(stat!=='description'&&Object.prototype.hasOwnProperty.call(mods,stat))mods[stat]+=value*petCount(summoned);
  }
  const perks=permanentBonuses();
- mods.xpBonus+=perks.globalXp+asc('globalXp');
+ mods.xpBonus+=perks.globalXp+asc('globalXp')+townBonus('globalXp');
+  mods.defence+=townBonus('defence');
  const ap=ascensionBonuses();
- for(const k of ['block','defence','gatherBonus','miningYield','woodcuttingYield','fishingYield','agricultureYield'])mods[k]+=ap[k]||0;
+ for(const k of ['block','defence','gatherBonus','miningYield','woodcuttingYield','fishingYield','agricultureYield','archaeologyYield'])mods[k]=(mods[k]||0)+(ap[k]||0);
  mods.strengthPct+=perks.combatPower;
  mods.rangedPct+=perks.combatPower;
  mods.magicPct+=perks.combatPower;
@@ -4913,7 +4982,7 @@ function completeSkill(){
   const maxCoal=miningLevel>=99?6:miningLevel>=85?5:miningLevel>=70?4:miningLevel>=55?3:miningLevel>=40?2:1;
   if(maxCoal>1)quantity+=Math.floor(Math.random()*maxCoal);
  }
- if(['woodcutting','mining','fishing','agriculture'].includes(skill))quantity+=extraGatherAmount(skill);
+ if(['woodcutting','mining','fishing','agriculture','archaeology'].includes(skill))quantity+=extraGatherAmount(skill);
  if(!buyOrCraft(ascensionRecipeCost(skill,action.cost),action.output,quantity)){note('🏦 Bank full: 1000 unique stacks. Free a slot to continue.');stop(true);return}
  if(skill==='enchanting'&&MAGIC_STAVES[action.output]){
   const base=Object.keys(action.cost||{}).find(item=>MAGIC_STAVES[item]);
@@ -4940,11 +5009,11 @@ function completeSkill(){
  // Rare animal/dragon rewards roll independently of regular harvests.
  if(action.chanceBonus&&Math.random()<action.chanceBonus.chance){
   const item=action.chanceBonus.item,n=action.chanceBonus.quantity||1;
-  if(add(item,n)){bonuses.push(`${n} ${item} (rare)`);if(skill==='mining'&&item==='Coal')bonusCoal+=n;}
+  if(add(item,n)){bonuses.push(`${n} ${item} (rare)`);if(skill==='mining'&&item==='Coal')bonusCoal+=n;if(skill==='archaeology'&&Object.hasOwn(ARCH_RELICS,item)){recordBossDrop('archaeology',item);state.stats.produced[item]=(state.stats.produced[item]||0)+n;}}
   else note(`🏦 Rare ${item} could not fit in bank.`);
  }
  const xp=gainXp(skill,skill==='mining'?miningRewardXp(action,quantity,bonusCoal):action.xp);
- if(['woodcutting','fishing','mining','agriculture'].includes(skill))rollSoulGem(skill);
+ if(['woodcutting','fishing','mining','agriculture','archaeology'].includes(skill))rollSoulGem(skill);
  state.stats.bySkill[skill]=(state.stats.bySkill[skill]||0)+1;
  state.stats.produced[action.output]=(state.stats.produced[action.output]||0)+quantity;
  note(`+${fmt(quantity)} ${action.output}${bonuses.length?' + '+bonuses.join(', '):''} · +${Math.round(xp)} ${label(skill)} XP`);
@@ -5868,16 +5937,16 @@ function refreshWorldLive(){
 }
 
 // ── Presentation / navigation ─────────────────────────────────────────────────
-const NAV_VIEWS=['world','skills','combat','raid','collection',...Object.keys(SKILLS).filter(k=>!SKILLS[k].combat).sort((a,b)=>label(a).localeCompare(label(b),'en')),'bank','shop','journal','ascension'];
-const NAV_META={ascension:['✦','Ascension'],world:['🗺️','World Map'],skills:['📊','Skills Overview'],combat:['⚔️','Combat'],raid:['⛰️','Raid'],collection:['🐾','Collection Log'],bank:['🏦','Bank'],shop:['🛒','Shop'],journal:['📜','Journal']};
+const NAV_VIEWS=['world','skills','combat','raid','collection',...Object.keys(SKILLS).filter(k=>!SKILLS[k].combat).sort((a,b)=>label(a).localeCompare(label(b),'en')),'bank','shop','journal','ascension','town'];
+const NAV_META={town:['🏘️','My Town'],ascension:['✦','Ascension'],world:['🗺️','World Map'],skills:['📊','Skills Overview'],combat:['⚔️','Combat'],raid:['⛰️','Raid'],collection:['🐾','Collection Log'],bank:['🏦','Bank'],shop:['🛒','Shop'],journal:['📜','Journal']};
 function viewLabel(v){return NAV_META[v]?.[1]||label(v)}
 function navIcon(v){return NAV_META[v]?.[0]||SKILLS[v]?.icon||'🔹'}
 function journalReadyCount(){return QUESTS.filter(q=>!state.claimed.includes(q.id)&&journalTierUnlocked(q,state)&&q.test(state)).length}
 const NAV_GROUPS=[
  {id:'adventure',label:'Adventure',icon:'🧭',views:['world','skills','combat','raid']},
- {id:'gathering',label:'Gathering',icon:'🌲',views:['agriculture','fishing','mining','woodcutting']},
+ {id:'gathering',label:'Gathering',icon:'🌲',views:['agriculture','archaeology','fishing','mining','woodcutting']},
  {id:'production',label:'Crafting & Production',icon:'⚒️',views:['alchemy','cooking','crafting','enchanting','fletching','smithing']},
- {id:'goals',label:'Items & Goals',icon:'🎒',views:['bank','shop','journal','collection','ascension']}
+ {id:'goals',label:'Items & Goals',icon:'🎒',views:['bank','shop','journal','collection','ascension','town']}
 ];
 function navLevelText(v){
  return v==='world'?'Overnia':v==='skills'?'Lv '+totalSkillLevel():v==='combat'?'Lv '+combatLevel():
@@ -5889,7 +5958,7 @@ function renderMobileHomeNav(){
  const box=el('mobileHomeNav');
  const skills=Object.keys(SKILLS).sort((a,b)=>Number(!!SKILLS[b].combat)-Number(!!SKILLS[a].combat)||label(a).localeCompare(label(b)));
  const categories=[
-  ['skills','📊','All Skills'],['bank','🏦','Bank'],['journal','📜','Journal'],['equipment','🛡️','Equipment']
+  ['skills','📊','All Skills'],['bank','🏦','Bank'],['journal','📜','Journal'],['equipment','🛡️','Equipment'],['town','🏘️','My Town']
  ];
  const equipmentOpen=document.body.classList.contains('mobile-equipment');
  const active=equipmentOpen?(ui.sidebarTab==='potions'?'bank':'equipment'):
@@ -6089,7 +6158,7 @@ function renderMobileAction(skill){
   ${materials?`<div class="mobile-action-materials"><strong>Required materials</strong>${materials}</div>`:''}
   ${bonus.length?`<div class="mobile-action-bonus">Bonus: ${bonus.map(item=>`${esc(item)} ×${fmt(count(item))} owned`).join(' · ')}</div>`:''}
   ${a.requiresFire?'<div class="mobile-action-fire">🔥 Requires a fire</div>':''}
-  <div class="mobile-action-xp"><span>Skill progress · Lv ${lvl}</span><span>${lvl>=99?'MAX':fmt(xpForLevel(lvl+1)-(state.xp[skill]||0))+' XP to next'}</span></div><div class="xpbar"><div class="fill" style="width:${xpFill(skill)}%"></div></div>
+  <div class="mobile-action-xp"><span>Skill progress · Lv ${lvl}</span><span>${lvl>=99?fmt(Math.max(0,XP_CONFIG.xpToMax+ascensionThreshold(ascensionPoints(skill)+1)-(state.xp[skill]||0)))+' XP to next AP':fmt(xpForLevel(lvl+1)-(state.xp[skill]||0))+' XP to next'}</span></div><div class="xpbar"><div class="fill" style="width:${xpFill(skill)}%"></div></div>
   <button type="button" class="mobile-action-start" data-action="${i}" ${locked||missing||fireNeeded?'disabled':''}>${locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':active?'✓ Currently training':'▶ Start activity'}</button>
  </section>`;
 }
@@ -6121,7 +6190,7 @@ function refreshMobileAction(skill){
  if(xpLine){
   const parts=xpLine.querySelectorAll('span');
   if(parts[0])parts[0].textContent=`Skill progress · Lv ${lvl}`;
-  if(parts[1])parts[1].textContent=lvl>=99?'MAX':`${fmt(xpForLevel(lvl+1)-xp)} XP to next`;
+  if(parts[1])parts[1].textContent=lvl>=99?`${fmt(Math.max(0,XP_CONFIG.xpToMax+ascensionThreshold(ascensionPoints(skill)+1)-xp))} XP to next AP`:`${fmt(xpForLevel(lvl+1)-xp)} XP to next`;
  }
  const fill=node.querySelector('.xpbar .fill');if(fill)fill.style.width=xpFill(skill)+'%';
  const button=node.querySelector('.mobile-action-start');
@@ -6198,6 +6267,7 @@ function renderSkillMain(skill){
  const skillTitle='Grandmaster '+labelSkillForQuest(skill);
  if(boosts.titles.includes(skillTitle))html+=`<div class="mastery-titles">🏅 ${esc(skillTitle)} — 10,000,000 lifetime actions completed</div>`;
  if(speed||yieldBoost)html+=`<div class="perk-status">🏅 Mastery perks: ${speed?`${(speed*100).toFixed(0)}% faster actions`:''}${speed&&yieldBoost?' · ':''}${yieldBoost?`+${(yieldBoost*100).toFixed(0)}% bonus resources`:''}</div>`;
+ if(skill==='archaeology')html+=`<div class="info-box">🏺 Find unique relics at each excavation site. Donate them to your Museum for permanent XP bonuses, or gather fragments to build your town. <button data-nav="town">🏘️ My Town &amp; Museum →</button></div>`;
  if(skill==='cooking')html+=`<details class="skill-fire-drawer"><summary>🔥 Cooking Fire <span class="subdued small">· Fuel &amp; fire controls</span></summary>${renderFirePanel()}</details>`;
  if(skill==='enchanting'){
   const soulTotal=SOUL_GEMS.reduce((sum,x)=>sum+x.weight,0);
@@ -7217,9 +7287,31 @@ function renderCollectionMain(){
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${SKILLS[skill].icon} ${esc(label(skill))}</strong><span class="recipe-badge">${owned?'1/1':'0/1'}</span></div><div class="small muted">${fmt(state.stats.bySkill[skill]||0)} lifetime actions · 1 in ${fmt(Math.round(1/pet[1]))} per completed action</div><div class="collection-pet ${owned?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(key)}<div class="pet-effect">✨ ${esc(petEffectText(key))} · +5% per copy · While summoned</div>${owned?`<button type="button" data-pet-summon="${key}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div><button type="button" data-nav="${skill}">Train ${esc(label(skill))}</button></article>`;
  }).join('');
  const total=Object.keys(ALL_PETS).filter(key=>petCount(key)>0).length;
- el('main').innerHTML=`<div class="heading"><div><div class="eyebrow">Boss hunting &amp; skilling</div><h2>🐾 Collection Log</h2><p class="section-description">Track unique boss loot and unlock named boss and skilling companions. Pets are permanent collectibles and do not take bank space. Summon one companion at a time. Every copy adds +5% to its bonus, with no copy limit.</p></div></div><div class="info-box">🐾 Pets unlocked: <strong>${total}/${Object.keys(ALL_PETS).length}</strong> · Active: <strong>${activePetBoss()?esc(ALL_PETS[activePetBoss()][0]):'None'}</strong> · Total copies: <strong>${fmt(Object.keys(ALL_PETS).reduce((sum,key)=>sum+petCount(key),0))}</strong>.</div><h3 class="section-title">🛠️ Skilling Pets · ${skillFound}/${skillEntries.length}</h3><div class="skill-cards">${skillCards}</div><h3 class="section-title">🏰 Raid Collection Logs</h3><div class="skill-cards">${raidLogCards}</div><h3 class="section-title">⚔️ Boss Collection Log</h3><div class="skill-cards">${cards}</div>`;
+ el('main').innerHTML=`<div class="heading"><div><div class="eyebrow">Boss hunting &amp; skilling</div><h2>🐾 Collection Log</h2><p class="section-description">Track unique boss loot and unlock named boss and skilling companions. Pets are permanent collectibles and do not take bank space. Summon one companion at a time. Every copy adds +5% to its bonus, with no copy limit.</p></div></div><div class="info-box">🐾 Pets unlocked: <strong>${total}/${Object.keys(ALL_PETS).length}</strong> · Active: <strong>${activePetBoss()?esc(ALL_PETS[activePetBoss()][0]):'None'}</strong> · Total copies: <strong>${fmt(Object.keys(ALL_PETS).reduce((sum,key)=>sum+petCount(key),0))}</strong>.</div><h3 class="section-title">🛠️ Skilling Pets · ${skillFound}/${skillEntries.length}</h3><div class="skill-cards">${skillCards}</div><h3 class="section-title">🏺 Archaeology Relics</h3>${archCollectionMarkup()}<h3 class="section-title">🏰 Raid Collection Logs</h3><div class="skill-cards">${raidLogCards}</div><h3 class="section-title">⚔️ Boss Collection Log</h3><div class="skill-cards">${cards}</div>`;
 }
 
+function archCollectionMarkup(){
+ const log=state.collectionLog?.archaeology||{},found=ARCH_DIGS.filter(d=>(log[d[5]]||0)>0).length;
+ return `<div class="info-box">${found}/${ARCH_DIGS.length} unique relics discovered · <button data-nav="town">Open Museum →</button></div><div class="skill-cards">${ARCH_DIGS.map((d,i)=>`<article class="recipe-card"><div class="between"><strong>${d[6]} ${esc(d[5])}</strong><span class="recipe-badge">×${fmt(log[d[5]]||0)}</span></div><div class="small muted">${esc(d[0])} · Lv ${d[2]} · 1/${fmt(Math.round(1/d[7]))}</div><div>${state.town?.museum?.[d[5]]===true?'✓ Donated':(log[d[5]]||0)>0?'Discovered':'◇ Undiscovered'}</div><button data-arch-site="${i}">Go to excavation →</button></article>`).join('')}</div>`;
+}
+function renderTown(){
+ const main=el('main');if(!main)return;
+ const levels=TOWN_BUILDINGS.reduce((n,b)=>n+townRank(b.id),0),donated=ARCH_DIGS.filter(d=>state.town?.museum?.[d[5]]===true).length;
+ const html=`<div class="heading"><div><div class="eyebrow">Build your legacy</div><h2>🏘️ My Town</h2><p class="section-description">Build and upgrade your town using resources from across Overnia. Production continues in real time, even while offline or training other skills. Each building stores up to 24 hours of production.</p></div></div><div class="info-box"><strong>Town development ${levels}/${TOWN_BUILDINGS.length*TOWN_MAX_LEVEL}</strong><div class="xpbar"><div class="fill" style="width:${100*levels/(TOWN_BUILDINGS.length*TOWN_MAX_LEVEL)}%"></div></div><p>Permanent bonuses: +${fmt(townBonus('hp'))} HP · +${fmt(townBonus('defence'))} defence · +${Number((townBonus('globalXp')*100).toFixed(2))}% global XP</p></div><h3 class="section-title">Buildings</h3><div class="skill-cards">${TOWN_BUILDINGS.map(b=>{
+ const rank=townRank(b.id),cost=townCost(b),stock=Math.floor(townStock(b)),output=b.output==='Coins'?'GP':b.output;
+ return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${b.icon} ${esc(b.name)}</strong><span class="recipe-badge">Lv ${rank}/${TOWN_MAX_LEVEL}</span></div><div class="small">${b.output?`${fmt(b.rate*rank)} ${esc(output)}/hour · ${fmt(stock)} / ${fmt(b.rate*rank*TOWN_STORAGE_HOURS)} stored`:esc(b.desc)}</div>${b.output?`<button data-town-claim="${b.id}" ${stock&&bankCanHold(b.output)?'':'disabled'}>Collect ${fmt(stock)} ${esc(output)}</button>`:''}${rank<TOWN_MAX_LEVEL?`<div class="town-requirements">${Object.entries(cost).map(([item,n])=>`<div class="ingredient ${count(item)<n?'missing':'has-material'}">${esc(item==='Coins'?'GP':item)} <b>${fmt(count(item))}/${fmt(n)}</b></div>`).join('')}</div><button data-town-build="${b.id}" ${canPay(cost)?'':'disabled'}>${rank?'Upgrade':'Build'}</button>`:'<div class="small">✓ Fully upgraded</div>'}</article>`;
+ }).join('')}</div><h3 class="section-title">🏛️ Museum · ${donated}/${ARCH_DIGS.length}</h3><p class="section-description">Donate one of each unique artifact for +0.5% global XP per artifact. Extra copies stay in your bank.</p><div class="skill-cards">${ARCH_DIGS.map((d,i)=>{const done=state.town?.museum?.[d[5]]===true;return `<article class="recipe-card"><div class="between"><strong>${d[6]} ${esc(d[5])}</strong><span class="recipe-badge">${done?'✓ Donated':'Not donated'}</span></div><div class="small muted">${esc(d[0])} · ${fmt(count(d[5]))} in bank</div><button data-town-donate="${esc(d[5])}" ${done||count(d[5])<1?'disabled':''}>${done?'Donated':'Donate · +0.5% XP'}</button><button data-arch-site="${i}">Go to excavation →</button></article>`}).join('')}</div>`;
+ if(main.townMarkup!==html||!main.querySelector('[data-town-build],[data-town-claim]')){main.innerHTML=html;main.townMarkup=html;}
+}
+document.addEventListener('click',event=>{
+ const b=event.target.closest('button[data-town-build],button[data-town-claim],button[data-town-donate],button[data-arch-site]');if(!b||offlineRunning)return;
+ if(b.dataset.archSite!==undefined){const i=Number(b.dataset.archSite);if(ARCH_DIGS[i])navigate('archaeology',{skillAction:i});}
+ else if(ui.view==='town'){
+  if(b.dataset.townBuild)upgradeTown(b.dataset.townBuild);
+  else if(b.dataset.townClaim)claimTown(b.dataset.townClaim);
+  else if(b.dataset.townDonate)donateRelic(b.dataset.townDonate);
+ }
+});
 let ascensionTab='skills',ascensionSelected='mining';
 function renderAscension(){
  const main=el('main');if(!main)return;
@@ -7256,6 +7348,7 @@ function renderMain(){
  else if(ui.view==='raid')renderRaidMain();
  else if(ui.view==='collection')renderCollectionMain();
  else if(ui.view==='ascension')renderAscension();
+ else if(ui.view==='town')renderTown();
  else if(ui.view==='bank')renderBankMain();
  else if(ui.view==='shop')renderShopMain();
  else if(ui.view==='journal')renderJournalMain();
@@ -7295,6 +7388,7 @@ function refreshDynamic(){
  else if(ui.view==='shop')renderShopItems();
  else if(ui.view==='journal')renderJournalMain();
  else if(ui.view==='ascension')renderAscension();
+ else if(ui.view==='town')renderTown();
  if(ui.sidebarTab==='bank')renderBankGrid('side');
  else{
   const parent=el('sidebar').closest('.right');const scroll=parent.scrollTop;
@@ -7874,7 +7968,7 @@ function tick(t){
  state.lastProcessedAt=Date.now();
  // Potion / fire counters use wall time. Updating once per second avoids excess DOM churn.
  if(t-lastUiPulse>1000){lastUiPulse=t;
-  processHireling(Date.now());if(ui.view==='world')refreshWorldLive();
+  processHireling(Date.now());if(ui.view==='world')refreshWorldLive();if(ui.view==='town')renderTown();
   if(ui.view==='cooking')updateFireUi();
   if(ui.view==='combat'){
    if(el('boostTreasure'))el('boostTreasure').textContent=pct(treasureChance());
@@ -8029,7 +8123,7 @@ async function boot(){
 }
 boot();
 // Expose test helpers for regression checks.
-window.IdleRPGDebug={ascensionPoints,ascensionThreshold,ascensionBonuses,buyAscension,buyAltar,altarCost,ASCENSION_PERKS,ASCENSION_ALTAR,maxHp,actionDurationMs,foodHeal,potionDuration,ascensionRecipeCost,tryAutoRepot,usePotion,restore,save,sellPrice,gainXp,catchUpOffline,enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
+window.IdleRPGDebug={TOWN_BUILDINGS,ARCH_DIGS,townStock,townCost,townRank,townBonus,upgradeTown,claimTown,donateRelic,ascensionPoints,ascensionThreshold,ascensionBonuses,buyAscension,buyAltar,altarCost,ASCENSION_PERKS,ASCENSION_ALTAR,maxHp,actionDurationMs,foodHeal,potionDuration,ascensionRecipeCost,tryAutoRepot,usePotion,restore,save,sellPrice,gainXp,catchUpOffline,enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
 
 </script>
 <script id="overnia-pwa-registration">
