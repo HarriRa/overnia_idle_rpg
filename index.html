@@ -1803,6 +1803,15 @@ button:not(:disabled):active{transform:translateY(1px)}
 }
 </style>
 
+<style id="overnia-shop-bulk">
+body[data-current-view="shop"] .shop-quantity-buttons{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;flex:1 0 100%!important;gap:5px!important}
+body[data-current-view="shop"] .shop-quantity-buttons button{padding:8px 3px!important;white-space:nowrap;min-width:0}
+body[data-current-view="shop"] .shop-custom-label,body[data-current-view="shop"] .shop-max-hint{width:100%;font-size:12px;color:#d4c4a7}
+body[data-current-view="shop"] .shop-search{padding:8px 10px;border:1px solid #735d41;border-radius:11px;background:#25271f}
+body[data-current-view="shop"] .shop-search .form-label{margin-top:0}
+body[data-current-view="shop"] .mobile-shop-purchase{flex-wrap:wrap}
+body[data-current-view="shop"] .shop-no-results{padding:14px;color:#d4c4a7;text-align:center}
+</style>
 <style id="overnia-mobile-welcome-compact">
 /* Mobile-only offline summary. Rewards scroll inside the modal; Continue stays reachable. */
 @media all {
@@ -3293,10 +3302,10 @@ function finishRaidWave(m){
 }
 
 const SHOP_ITEMS=[
- {name:'Logs',price:20,category:'Supplies'},{name:'Oak Logs',price:55,category:'Supplies'},
- {name:'Feather',price:4,category:'Supplies'},
- {name:'Wheat',price:15,category:'Supplies'},{name:'Herb',price:30,category:'Supplies'},
- {name:'Ball of Wool',price:90,category:'Supplies'},{name:'Coal',price:65,category:'Supplies'},
+ {name:'Logs',price:20,category:'Wood'},{name:'Oak Logs',price:55,category:'Wood'},
+ {name:'Feather',price:4,category:'Farming'},
+ {name:'Wheat',price:15,category:'Farming'},{name:'Herb',price:30,category:'Farming'},
+ {name:'Ball of Wool',price:90,category:'Materials'},{name:'Coal',price:65,category:'Ores'},
  {name:'Copper Ore',price:25,category:'Ores'},{name:'Tin Ore',price:25,category:'Ores'},
  {name:'Iron Ore',price:60,category:'Ores'},{name:'Silver Ore',price:85,category:'Ores'},
  {name:'Gold Ore',price:130,category:'Ores'},{name:'Mithril Ore',price:180,category:'Ores'},
@@ -3320,7 +3329,7 @@ const SHOP_ITEMS=[
  {name:'Uncut Emerald',price:310,category:'Gems'},
  {name:'Uncut Ruby',price:410,category:'Gems'},
  {name:'Uncut Diamond',price:510,category:'Gems'},
- {name:'Gold Bar',price:400,category:'Materials'},
+ {name:'Gold Bar',price:400,category:'Bars'},
  {name:'Silver Ring Blank',price:280,category:'Materials'},
  {name:'Gold Ring Blank',price:630,category:'Materials'},
  {name:'Gold Amulet Blank',price:710,category:'Materials'},
@@ -3336,9 +3345,16 @@ const SHOP_ITEMS=[
  ].map(([kind,category,price])=>({name:metal+' '+kind,price,category}))).filter(x=>!['Bronze Sword','Bronze Shield','Bronze Axe','Bronze Pickaxe','Iron Sword','Iron Axe','Iron Pickaxe','Steel Sword','Steel Axe','Steel Pickaxe'].includes(x.name)),
  ...['Cooked Sardine','Cooked Crab','Cooked Herring','Cooked Trout','Cooked Cod','Cooked Eel','Cooked Tuna'].map((name,i)=>({name,price:[85,100,135,175,210,270,370][i],category:'Food'})),
  {name:'Cooked Chicken',price:95,category:'Food'},
- {name:'Cooked Beef',price:240,category:'Food'}
+ {name:'Cooked Beef',price:240,category:'Food'},
+ // Town supplies: preserve the existing gathering/crafting resale values.
+ ...[
+  ['Clay',20,'Ores'],['Limestone',40,'Ores'],['Willow Logs',120,'Wood'],['Maple Logs',220,'Wood'],
+  ['Flax',120,'Farming'],['Bronze Bar',80,'Bars'],['Iron Bar',160,'Bars'],['Steel Bar',250,'Bars'],
+  ['Silver Bar',220,'Bars'],['Leather',120,'Materials'],['Linen',200,'Materials'],
+  ['Bronze Gloves',140,'Armour'],['Iron Gloves',420,'Armour'],['Steel Gloves',950,'Armour']
+ ].map(([name,price,category])=>({name,price,category,preserveResale:true}))
 ];
-for(const offer of SHOP_ITEMS)if(/^(Bronze|Iron|Steel) /.test(offer.name)){
+for(const offer of SHOP_ITEMS)if(offer.category==='Gear'&&/^(Bronze|Iron|Steel) /.test(offer.name)){
  offer.category=/ Sword$/.test(offer.name)?'Weapons':/ Axe$| Pickaxe$/.test(offer.name)?'Tools':'Armour';
 }
 // The first Overnia storyline. These quests are accepted in the named region,
@@ -4137,7 +4153,7 @@ function baseSellPrice(item){
  if(Object.prototype.hasOwnProperty.call(ENCHANTED_SELL_FLOORS,item))return ENCHANTED_SELL_FLOORS[item];
  if(Object.prototype.hasOwnProperty.call(JEWELLERY_SELL_FLOORS,item))return JEWELLERY_SELL_FLOORS[item];
  const shop=SHOP_ITEMS.find(x=>x.name===item);
- if(shop)return Math.max(1,Math.floor(shop.price*GAME_CONFIG.shopSellMultiplier));
+ if(shop&&!shop.preserveResale)return Math.max(1,Math.floor(shop.price*GAME_CONFIG.shopSellMultiplier));
  const multiplier=SELL_VALUE_MULTIPLIERS[itemCategory(item)]||2;
  if(Object.prototype.hasOwnProperty.call(SPECIAL_SELL_PRICES,item))
   return Math.max(1,Math.round(SPECIAL_SELL_PRICES[item]*multiplier));
@@ -4450,7 +4466,7 @@ function openFocusSidebar(tab){
  const title=el('focusDrawerTitle');if(title)title.textContent=({bank:'🏦 Bank',gear:'⚔️ Equipment',potions:'🧪 Potions'})[tab];
  updateFocusDock();
 }
-const ui={regionDetail:null,regionLandmark:0,regionPlaceOpen:false,worldSection:'atlas',worldQuestRegion:'all',worldQuestOpen:new Set(),worldSelectedRegion:null,worldMapPanX:null,worldMapPanY:null,combatPanel:'fight',combatMonsterFilter:'all',combatTargetIndex:null,overniaRumor:0,view:'combat',skillsFilter:'All',skillsSort:'level',navSearch:'',navGroups:{adventure:true,gathering:true,production:true,goals:true},skillSearch:{},skillMode:{},skillTab:{},skillPage:{},skillSelection:{},focusExpanded:false,sidebarTab:'bank',shopCategory:'All',shopPage:0,shopQty:1,mobileShopOpen:'Food',journalPage:0,bank:{main:{search:'',tab:'all',page:0,selected:null},side:{search:'',tab:'all',page:0,selected:null}},journalCategory:'All',gearSlot:null,weaponPickerStyle:"melee",loadoutTab:0};
+const ui={regionDetail:null,regionLandmark:0,regionPlaceOpen:false,worldSection:'atlas',worldQuestRegion:'all',worldQuestOpen:new Set(),worldSelectedRegion:null,worldMapPanX:null,worldMapPanY:null,combatPanel:'fight',combatMonsterFilter:'all',combatTargetIndex:null,overniaRumor:0,view:'combat',skillsFilter:'All',skillsSort:'level',navSearch:'',navGroups:{adventure:true,gathering:true,production:true,goals:true},skillSearch:{},skillMode:{},skillTab:{},skillPage:{},skillSelection:{},focusExpanded:false,sidebarTab:'bank',shopCategory:'All',shopPage:0,shopQty:1,shopCustom:'100000',shopSearch:'',mobileShopOpen:'Food',journalPage:0,bank:{main:{search:'',tab:'all',page:0,selected:null},side:{search:'',tab:'all',page:0,selected:null}},journalCategory:'All',gearSlot:null,weaponPickerStyle:"melee",loadoutTab:0};
 let lastTick=performance.now(),lastUiPulse=0,lastSavedFrame=0;
 let offlineRunning=false,simulatedTime=null,offlineLogCount=0;
 const ACTIVITY_FEED_CONFIG={lifetimeMs:5000,fadeMs:1100,maxRowsDesktop:6,maxRowsMobile:3};
@@ -5346,7 +5362,7 @@ function unequip(slot){
  if(!add(item,1)){note('🏦 Bank full. Free a stack before unequipping.');return}
  state.equipment[slot]=null;if(!TOOLBELT_SLOTS.includes(slot))state.equippedLoadoutIndex=null;note(`Unequipped ${item}.`);refreshDynamic();renderGearPicker();save();
 }
-function sellPrice(item){const base=baseSellPrice(item),offer=SHOP_ITEMS.find(x=>x.name===item);return Math.max(1,Math.floor(Math.min(base*(1+asc('sellBonus')),offer?Math.max(base,offer.price-1):Infinity)))}
+function sellPrice(item){const base=baseSellPrice(item),offer=SHOP_ITEMS.find(x=>x.name===item);return Math.max(1,Math.floor(Math.min(base*(1+asc('sellBonus')),offer?offer.price-1:Infinity)))}
 function sell(item,qty){
  if(!count(item)||item==='Coins')return;
  if(!isTradeable(item)){note(`🔒 ${item} is soulbound and cannot be sold or traded.`);return;}
@@ -5356,9 +5372,19 @@ function sell(item,qty){
  const coins=sellPrice(item)*qty;state.stats.coinsEarned+=coins;
  note(`🪙 Sold ${qty} ${item} for ${fmt(coins)} Coins.`);hideItemTooltip();refreshDynamic();save();
 }
+function shopMaxQuantity(offer){
+ if(!offer||!bankCanHold(offer.name))return 0;
+ return Math.max(0,Math.min(Math.floor(count('Coins')/offer.price),Math.floor(Number.MAX_SAFE_INTEGER/offer.price),Number.MAX_SAFE_INTEGER-Math.ceil(count(offer.name))));
+}
+function shopRequestedQuantity(offer,mode=ui.shopQty){
+ if(mode==='max')return shopMaxQuantity(offer);
+ const n=Number(mode==='custom'?ui.shopCustom:mode);
+ return Number.isSafeInteger(n)&&n>0&&n<=Math.floor(Number.MAX_SAFE_INTEGER/offer.price)&&n<=Number.MAX_SAFE_INTEGER-Math.ceil(count(offer.name))?n:0;
+}
 function buy(item,qty){
  const offer=SHOP_ITEMS.find(x=>x.name===item);if(!offer||!isTradeable(item))return;
- qty=Math.min(10000,Math.max(1,Math.floor(Number(qty)||1)));
+ qty=shopRequestedQuantity(offer,qty);
+ if(!qty){toast('Choose a valid purchase quantity');return;}
  const total=offer.price*qty;
  if(count('Coins')<total){note(`Need ${fmt(total-count('Coins'))} more Coins.`);toast('Not enough Coins');return}
  if(!buyOrCraft({Coins:total},item,qty)){note('🏦 Cannot buy: bank is full.');toast('Bank is full');return}
@@ -5575,6 +5601,7 @@ function followWorldQuestObjective(questId,index){
  const {view,area,monsterIndex,skillAction,offer}=destination;
  if(view==='combat'&&area!==state.world.location)return travelToOvernia(area,{monsterIndex});
  if(offer){
+  ui.shopSearch='';
   ui.shopCategory=offer.category;
   ui.mobileShopOpen=offer.category;
   ui.shopPage=0;
@@ -7127,7 +7154,8 @@ function renderSidebar(){
 function renderShopMain(){
  const categories=['All',...new Set(SHOP_ITEMS.map(x=>x.category))];
  el('main').innerHTML=`<div class="heading"><div><div class="eyebrow">Trading Post</div><h2>🛒 General Shop</h2><p class="section-description">Buy supplies and sell items for Coins.</p></div><div class="stat-tile"><small>Your Coins</small><strong class="gold" id="shopCoins">🪙 ${fmt(count('Coins'))}</strong></div></div>
- <div class="shop-quantity"><span class="small subdued">Buy quantity</span><div class="shop-quantity-buttons">${[1,10,100,1000,10000].map(q=>`<button type="button" data-shop-qty="${q}" class="${ui.shopQty===q?'selected':''}" aria-pressed="${ui.shopQty===q}">${fmt(q)}</button>`).join('')}</div></div>
+  <div class="shop-quantity"><span class="small subdued">Buy quantity</span><div class="shop-quantity-buttons">${[1,10,100,1000,10000,100000,1000000,'custom','max'].map(q=>`<button type="button" data-shop-qty="${q}" class="${ui.shopQty===q?'selected':''}" aria-pressed="${ui.shopQty===q}">${q==='custom'?'Custom':q==='max'?'Max':q===100000?'100K':q===1000000?'1M':fmt(q)}</button>`).join('')}</div>${ui.shopQty==='custom'?`<label class="shop-custom-label" for="shopCustom">Custom amount</label><input id="shopCustom" type="number" inputmode="numeric" min="1" max="${Number.MAX_SAFE_INTEGER}" step="1" value="${esc(ui.shopCustom)}" placeholder="Enter amount">`:''}${ui.shopQty==='max'?'<small class="shop-max-hint">Max uses all available GP for the selected item.</small>':''}</div>
+  <div class="shop-search"><label class="form-label" for="shopSearch">Search all shop items</label><input id="shopSearch" type="search" value="${esc(ui.shopSearch)}" placeholder="Search items…" autocomplete="off"></div>
  <div class="tabs" id="shopTabs">${categories.map(x=>`<button data-shop-cat="${esc(x)}" class="${ui.shopCategory===x?'selected':''}">${esc(x)}</button>`).join('')}</div>
  <div class="mobile-shop-groups" id="mobileShopGroups" aria-label="Shop categories"></div><div class="shop-grid" id="shopGrid"></div><div class="compact-pager" id="shopPager" aria-label="Shop pages"></div><div class="info-box"><b>💰 How selling works</b><p>Select an item in your Bank (the sidebar stays open while you visit the Shop), then choose Sell 1, Sell 10, or Sell All. Potions can be sold from their separate Potion Pouch.</p></div>`;
  renderShopItems();
@@ -7135,30 +7163,32 @@ function renderShopMain(){
 function renderShopItems(){
  const grid=el('shopGrid');if(!grid)return;
  const mobileGroups=el('mobileShopGroups');
+ const query=ui.shopSearch.trim().toLowerCase();
+ const matching=SHOP_ITEMS.filter(x=>!query||x.name.toLowerCase().includes(query));
  if(mobileGroups){
-  const categoryOrder=['Weapons','Armour','Ranged','Magic','Tools','Food','Potions','Materials','Supplies','Ores','Seeds','Gems'];
-  const categoryIcons={Weapons:'⚔️',Armour:'🛡️',Ranged:'🏹',Magic:'🪄',Tools:'⛏️',Food:'🍖',Potions:'🧪',Materials:'🧱',Supplies:'📦',Ores:'🪨',Seeds:'🌱',Gems:'💎'};
-  const available=[...new Set(SHOP_ITEMS.map(x=>x.category))].sort((a,b)=>categoryOrder.indexOf(a)-categoryOrder.indexOf(b));
+  const categoryOrder=['Weapons','Armour','Ranged','Magic','Tools','Food','Potions','Ores','Bars','Wood','Farming','Materials','Supplies','Seeds','Gems'];
+  const categoryIcons={Weapons:'⚔️',Armour:'🛡️',Ranged:'🏹',Magic:'🪄',Tools:'⛏️',Food:'🍖',Potions:'🧪',Materials:'🧵',Supplies:'📦',Ores:'🪨',Bars:'🧱',Wood:'🪵',Farming:'🌾',Seeds:'🌱',Gems:'💎'};
+  const available=[...new Set(matching.map(x=>x.category))].sort((a,b)=>categoryOrder.indexOf(a)-categoryOrder.indexOf(b));
   mobileGroups.innerHTML=available.map(cat=>{
-   const entries=SHOP_ITEMS.filter(item=>item.category===cat);
-   const open=ui.mobileShopOpen===cat;
+   const entries=matching.filter(item=>item.category===cat);
+   const open=!!query||ui.mobileShopOpen===cat;
    return `<section class="mobile-shop-group"><button type="button" class="mobile-shop-group-toggle ${open?'is-open':''}" data-mobile-shop-group="${esc(cat)}" aria-expanded="${open}"><span>${categoryIcons[cat]||'📦'} ${esc(cat)}</span><span class="mobile-shop-count">${entries.length} items <span aria-hidden="true">${open?'⌃':'⌄'}</span></span></button>${open?`<div class="mobile-shop-list">${entries.map(item=>{
-    const cost=item.price*ui.shopQty,owned=count(item.name);
-    return `<div class="mobile-shop-item" data-item-preview="${esc(item.name)}">${itemArt(item.name)}<div class="mobile-shop-item-info"><strong>${esc(item.name)}</strong><small>Owned ${fmt(owned)} · ${fmt(item.price)} GP each</small><div class="mobile-shop-purchase"><span class="gold">🪙 ${fmt(cost)}</span><button type="button" data-buy="${esc(item.name)}" ${count('Coins')<cost||!bankCanHold(item.name)?'disabled':''}>Buy ×${fmt(ui.shopQty)}</button></div></div></div>`;
+    const qty=shopRequestedQuantity(item),cost=item.price*qty,owned=count(item.name);
+    return `<div class="mobile-shop-item" data-item-preview="${esc(item.name)}">${itemArt(item.name)}<div class="mobile-shop-item-info"><strong>${esc(item.name)}</strong><small>Owned ${fmt(owned)} · ${fmt(item.price)} GP each</small><div class="mobile-shop-purchase"><span class="gold">🪙 ${fmt(cost)}</span><button type="button" data-buy="${esc(item.name)}" ${!qty||count('Coins')<cost||!bankCanHold(item.name)?'disabled':''}>Buy ×${fmt(qty)}</button></div></div></div>`;
    }).join('')}</div>`:''}</section>`;
-  }).join('');
+   }).join('')||'<div class="shop-no-results">No items found.</div>';
  }
 
  if(el('shopCoins'))el('shopCoins').textContent='🪙 '+fmt(count('Coins'));
- const offers=SHOP_ITEMS.filter(x=>ui.shopCategory==='All'||x.category===ui.shopCategory);
+ const offers=matching.filter(x=>query||ui.shopCategory==='All'||x.category===ui.shopCategory);
  const size=8,pages=Math.max(1,Math.ceil(offers.length/size));
  ui.shopPage=clamp(ui.shopPage,0,pages-1);
  const from=offers.length?ui.shopPage*size+1:0,to=Math.min(offers.length,(ui.shopPage+1)*size);
  const pager=el('shopPager');if(pager)pager.innerHTML=compactPagerMarkup('shop',ui.shopPage,pages,offers.length,from,to);
  grid.innerHTML=offers.slice(ui.shopPage*size,(ui.shopPage+1)*size).map(x=>{
-  const cost=x.price*ui.shopQty;
-  return `<div class="shop-card" data-item-preview="${esc(x.name)}">${itemArt(x.name)}<div class="shop-card-content"><h3>${esc(x.name)}</h3><div class="shop-stock">Owned ${fmt(count(x.name))} · ${fmt(x.price)} GP/ea</div><div class="shop-checkout"><strong class="gold">🪙 ${fmt(cost)}</strong><button data-buy="${esc(x.name)}" ${count('Coins')<cost||!bankCanHold(x.name)?'disabled':''}>Buy ×${fmt(ui.shopQty)}</button></div></div></div>`;
- }).join('');
+  const qty=shopRequestedQuantity(x),cost=x.price*qty;
+  return `<div class="shop-card" data-item-preview="${esc(x.name)}">${itemArt(x.name)}<div class="shop-card-content"><h3>${esc(x.name)}</h3><div class="shop-stock">Owned ${fmt(count(x.name))} · ${fmt(x.price)} GP/ea</div><div class="shop-checkout"><strong class="gold">🪙 ${fmt(cost)}</strong><button data-buy="${esc(x.name)}" ${!qty||count('Coins')<cost||!bankCanHold(x.name)?'disabled':''}>Buy ×${fmt(qty)}</button></div></div></div>`;
+  }).join('')||'<div class="shop-no-results">No items found.</div>';
 }
 function questRewardHtml(quest){
  let html='';
@@ -7662,7 +7692,7 @@ function handleClick(e){
  if(b.hasAttribute('data-skill-tab')){ui.skillTab[ui.view]=b.dataset.skillTab;ui.skillPage[ui.view]=0;delete ui.skillSelection[ui.view];renderMain();refreshDynamic();return}
  if(b.hasAttribute('data-mobile-shop-group')){const cat=b.dataset.mobileShopGroup;ui.mobileShopOpen=ui.mobileShopOpen===cat?'':cat;renderShopItems();return;}
  if(b.hasAttribute('data-shop-cat')){ui.shopCategory=b.dataset.shopCat;ui.shopPage=0;renderMain();refreshDynamic();return}
- if(b.hasAttribute('data-shop-qty')){ui.shopQty=Number(b.dataset.shopQty);renderShopMain();return}
+ if(b.hasAttribute('data-shop-qty')){ui.shopQty=['custom','max'].includes(b.dataset.shopQty)?b.dataset.shopQty:Number(b.dataset.shopQty);renderShopMain();return}
  if(b.hasAttribute('data-buy'))return buy(b.dataset.buy,ui.shopQty);
  if(b.hasAttribute('data-burn'))return lightFire(b.dataset.burn);
  if(b.hasAttribute('data-gear-slot'))return openGearSlot(b.dataset.gearSlot);
@@ -7754,7 +7784,8 @@ function handleInput(e){
   bankMoveItem(t.dataset.item,t.value);
   if(t.closest('#bankItemSheet'))el('bankItemSheet').close();
  }
- if(t.id==='shopQty'){ui.shopQty=Number(t.value);renderShopItems()}
+ if(t.id==='shopSearch'){ui.shopSearch=t.value;ui.shopPage=0;renderShopItems();return;}
+ if(t.id==='shopCustom'){ui.shopCustom=t.value;renderShopItems();return;}
  if(t.id==='combatTarget'&&MONSTERS[Number(t.value)]){ui.combatTargetIndex=Number(t.value);return;}
  if(t.id==='combatRegionSelect'&&OVERNIA_PLACE_BY_ID[t.value]){travelToOvernia(t.value);return;}
  if(t.id==='rangedAmmo'&&RANGED_AMMO[t.value]&&count(t.value)>0){state.rangedAmmo=t.value;renderCombatResources();save()}
