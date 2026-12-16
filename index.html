@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.16.6">
+<meta name="overnia-build-version" content="2026.12.16.7">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -3141,7 +3141,7 @@ const SANCTUM_WAVES=[
  {name:'Voidblade Sentinel',level:148,hp:42000,def:245,atk:250,maxHit:1350,weakness:'melee'},
  {name:'Astral Devourer',level:151,hp:50000,def:260,atk:260,maxHit:1400,weakness:'ranged'},
  {name:'Valthor’s Herald',level:155,hp:65000,def:275,atk:275,maxHit:1475,weakness:'magic'},
- {name:SANCTUM_BOSS,level:160,hp:100000,def:300,atk:295,maxHit:1550,weakness:'melee',boss:true}
+ {name:SANCTUM_BOSS,level:160,hp:100000,def:300,atk:295,maxHit:2480,weakness:'melee',boss:true}
 ];
 const RAID_DEFINITIONS={
  mountain:{config:RAID_CONFIG,waves:RAID_WAVES,stateKey:'raid',icon:'⛰️',short:'Deep Mountain',boss:'Belroth'},
@@ -6460,7 +6460,7 @@ function raidPanelHtml(){
  <div class="raid-details">${fmt(wave.hp)} HP · Defence ${wave.def} · Max hit ${wave.maxHit} · <b>Weakness: ${weaknessLabel(wave.weakness)}</b></div></div>
  <div class="monster-actions"><button data-inspect-raid="${raid.wave}">🔎 Inspect</button><button data-raid-start ${canStart?'':'disabled'}>${playing?'Fighting…':isBoss?('⚔️ Face '+entry.boss.split(',')[0]):'Enter wave '+(raid.wave+1)}</button></div></div>
  ${!unlocked?`<div class="raid-warning">🔒 Requires Combat Level ${config.unlockCombatLevel} to enter.</div>`:bossMissing.length?`<div class="raid-warning">🔒 ${sanctum?'Entry':'Final boss'} requires ${esc(bossMissing.join(', '))}. Gear is not restricted, but previous best-in-slot equipment and plenty of food are strongly recommended.</div>`:supplies?`<div class="raid-warning">${esc(supplies)}</div>`:''}
- <div class="raid-tip">🗡️ Melee · 🏹 Ranged · 🪄 Magic — use the correct style, change weapons in Equipment, and restock food between waves. Belroth has no additional level or equipment requirements; strong gear is recommended. Nyxara requires a Deep Mountain clear, but has NO equipment requirement. ${sanctum?'Obsidian Sanctum requires 10 Rift Citadel clears. Valthor has 100,000 HP and hits up to 1,550 before armour. Strong defences, Auto Eat at 70% and matching weakness loadouts are recommended.':'Nyxara hits up to 1,600 raw damage before armour. Auto Eat remains enabled, but its threshold can leave you vulnerable to a lethal hit; manual eating and careful timing are essential.'}</div>
+ <div class="raid-tip">🗡️ Melee · 🏹 Ranged · 🪄 Magic — use the correct style, change weapons in Equipment, and restock food between waves. Belroth has no additional level or equipment requirements; strong gear is recommended. Nyxara requires a Deep Mountain clear, but has NO equipment requirement. ${sanctum?'Obsidian Sanctum requires 10 Rift Citadel clears. Valthor has 100,000 HP and hits up to 2,480 before armour. Strong defences, Auto Eat at 70% and matching weakness loadouts are recommended.':'Nyxara hits up to 1,600 raw damage before armour. Auto Eat remains enabled, but its threshold can leave you vulnerable to a lethal hit; manual eating and careful timing are essential.'}</div>
  <details class="raid-guide"><summary>🗺️ All ${waves.length} raid waves and weaknesses</summary><div class="raid-guide-list">${waves.map((m,i)=>`<div class="${i===raid.wave?'active':''}"><span>${i+1}. ${esc(m.name)}</span><b>${weaknessLabel(m.weakness)}</b><button data-inspect-raid="${i}" type="button">Inspect</button></div>`).join('')}</div></details>
  <div class="raid-loot"><strong>🎁 ${config.chest}</strong><p>${sanctum?'Each cache guarantees 500,000 GP and one of five equally likely supply rewards. 5% chance per unique gear piece; 10% Prismatic Soul Gem. Separate sell-only crystal roll (100,000–100,000,000 GP). Vexaris: 1 in 1,500 boss kills.':rift?'Nyxara awards a cache with a chance at the Sovereign hybrid set (10% per piece), rare herbs and Prismatic Soul Gems. Full set boosts melee, ranged and magic.':'The final boss awards a chest with Coins, Soul Shards, rare weapons and jewellery cores.'}</p>
   ${sanctum?`<div class="collection-items"><strong>Supplies · 1 reward per chest</strong>${config.supplyRewards.map(([name,weight,min,max])=>`<div class="collection-item" data-item-preview="${esc(name)}"><span>${itemIcon(name)} ${esc(name)} · ×${fmt(min)}–${fmt(max)}</span><strong>1/5</strong></div>`).join('')}<small>Obsidian Arrows: raid-exclusive, Ranged 85 · +45 accuracy, +40 power.</small></div>` : ''}
