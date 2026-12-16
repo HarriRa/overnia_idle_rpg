@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.11.27.2">
+<meta name="overnia-build-version" content="2026.12.16.4">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -2672,7 +2672,7 @@ const FOOD={
  'Cooked Shark':175,'Cooked Anglerfish':215,'Cooked Manta Ray':260,'Cooked Leviathan':315,
  'Cooked Chicken':20,'Cooked Beef':60,'Cooked Lamb':80,
  'Baked Potato':20,'Bread':35,'Carrot Soup':70,'Fish Stew':115,'Meat Pie':150,
- 'Seafood Platter':290,'Royal Feast':400,
+ 'Seafood Platter':290,'Royal Feast':400,'Celestial Feast':600,
  'Potato':8,'Berries':8,'Egg':10,'Milk':12,'Carrot':10,'Sunfruit':85
 };
 const FISH_TO_COOK=['Shrimp','Sardine','Crab','Herring','Trout','Cod','Salmon','Eel','Tuna','Lobster','Swordfish','Monkfish','Shark','Anglerfish','Manta Ray','Leviathan'];
@@ -2775,7 +2775,8 @@ const BOSS_PETS={
  'Stormwing Matriarch':['Galecrest',1/1700,'🦅'],
  'Astral Hierophant':['Starling',1/1900,'✨'],
  'Belroth':['Duskling',1/2500,'🐉'],
- 'Nyxara, the Rift Sovereign':['Noxwing',1/3000,'🌑']
+ 'Nyxara, the Rift Sovereign':['Noxwing',1/3000,'🌑'],
+ 'Valthor, the Eternal Devourer':['Vexaris',1/1500,'🐲']
 };
 // v4.8: one cosmetic companion can be summoned at a time. Small passive bonuses.
 const PET_EFFECTS={
@@ -2786,7 +2787,8 @@ const PET_EFFECTS={
  'Stormwing Matriarch':{petRangedAccuracy:.05,description:'ranged accuracy'},
  'Astral Hierophant':{xpBonus:.05,description:'training XP'},
  'Belroth':{luckBonus:.05,description:'loot luck'},
- 'Nyxara, the Rift Sovereign':{defencePct:.05,description:'defence'}
+ 'Nyxara, the Rift Sovereign':{defencePct:.05,description:'defence'},
+ 'Valthor, the Eternal Devourer':{petMeleeDamage:.05,petRangedDamage:.05,petMagicDamage:.05,description:'damage (all combat styles)'}
 };
 // Skilling companions use namespaced keys so existing boss saves stay intact.
 const SKILLING_PETS={
@@ -2847,11 +2849,11 @@ function collectionLog(){
  if(!state.collectionLog||typeof state.collectionLog!=='object')state.collectionLog={};
  return state.collectionLog;
 }
-function recordBossDrop(boss,item){
+function recordBossDrop(boss,item,amount=1){
  const log=collectionLog();
  if(!log[boss]||typeof log[boss]!=='object')log[boss]={};
  const first=!(Number(log[boss][item])>0);
- log[boss][item]=(Number(log[boss][item])||0)+1;
+ log[boss][item]=(Number(log[boss][item])||0)+amount;
  if(first)showOverniaRareDrop(item,'collection');
  return first;
 }
@@ -3103,6 +3105,56 @@ for(const [name,slot,def,atk,str,rangedAcc,rangedPower,magicAcc,magicPower] of [
  ['Sovereign Carapace','body',86,42,32,64,40,80,46],
  ['Sovereign Greaves','legs',66,33,25,50,32,62,36]
 ])registerGear(name,{slot,requiredSkill:'defence',requiredLevel:95,defence:def,attack:atk,strength:str,rangedAccuracy:rangedAcc,rangedPower,magicAccuracy:magicAcc,magicPower});
+// The Obsidian Sanctum: third independent raid, and repeatable endgame food supply.
+const SANCTUM_BOSS='Valthor, the Eternal Devourer';
+// Sell-only valuables, one completely separate roll per Sanctum cache.
+// The denominators are absolute; gear luck never changes this table.
+const RAID_VALUABLES={
+ 'Verdant Crystal':{value:100000,denominator:5,icon:'🟢'},
+ 'Azure Crystal':{value:1000000,denominator:20,icon:'🔷'},
+ 'Astral Crystal':{value:10000000,denominator:100,icon:'🟣'},
+ 'Celestial Crystal':{value:50000000,denominator:500,icon:'🟠'},
+ 'Eternal Crystal':{value:100000000,denominator:1000,icon:'💎'}
+};
+const SANCTUM_VALUABLE_REWARDS=Object.entries(RAID_VALUABLES).map(([item,v])=>[item,1000/v.denominator,1]);
+SANCTUM_VALUABLE_REWARDS.push([null,1000-SANCTUM_VALUABLE_REWARDS.reduce((sum,row)=>sum+row[1],0),0]);
+const isRaidValuable=item=>Object.hasOwn(RAID_VALUABLES,item);
+// One supply reward per Obsidian cache, independent of unique and crystal rolls.
+const SANCTUM_ORE_TYPES=SKILLS.mining.actions.map(a=>a.output).filter(item=>item==='Coal'||item.endsWith(' Ore'));
+const SANCTUM_SUPPLY_REWARDS=[
+ ['Celestial Feast',20,250,500],
+ ['Dragonite Bar',20,250,500],
+ ['Cooked Shark',20,1000,2000],
+ ['Extreme Battle Potion',20,10,20],
+ ['Random Ore',20,1000,2000]
+];
+const SANCTUM_CONFIG={name:'The Obsidian Sanctum',unlockCombatLevel:120,chest:'Obsidian Sovereign Cache',coins:500000,shards:0,
+ supplyRewards:SANCTUM_SUPPLY_REWARDS,
+ valuableRewards:SANCTUM_VALUABLE_REWARDS,
+ chestRewards:[['Obsidian Gauntlets',5,1],['Eternal Aegis',5,1],["Void Emperor's Cape",5,1],['Prismatic Soul Gem',10,1],[null,75,0]]};
+NONTRADEABLE_ITEMS.add(SANCTUM_CONFIG.chest);
+const SANCTUM_WAVES=[
+ {name:'Obsidian Gatekeeper',level:135,hp:22000,def:195,atk:210,maxHit:1150,weakness:'melee'},
+ {name:'Emberbound Spectre',level:138,hp:26000,def:205,atk:215,maxHit:1200,weakness:'magic'},
+ {name:'Dreadwing Harbinger',level:142,hp:30000,def:220,atk:225,maxHit:1250,weakness:'ranged'},
+ {name:'Obsidian Colossus',level:145,hp:35000,def:230,atk:240,maxHit:1300,weakness:'magic'},
+ {name:'Voidblade Sentinel',level:148,hp:42000,def:245,atk:250,maxHit:1350,weakness:'melee'},
+ {name:'Astral Devourer',level:151,hp:50000,def:260,atk:260,maxHit:1400,weakness:'ranged'},
+ {name:'Valthor’s Herald',level:155,hp:65000,def:275,atk:275,maxHit:1475,weakness:'magic'},
+ {name:SANCTUM_BOSS,level:160,hp:100000,def:300,atk:295,maxHit:1550,weakness:'ranged',boss:true}
+];
+const RAID_DEFINITIONS={
+ mountain:{config:RAID_CONFIG,waves:RAID_WAVES,stateKey:'raid',icon:'⛰️',short:'Deep Mountain',boss:'Belroth'},
+ rift:{config:RIFT_CONFIG,waves:RIFT_WAVES,stateKey:'riftRaid',icon:'🌑',short:'Rift Citadel',boss:'Nyxara, the Rift Sovereign'},
+ sanctum:{config:SANCTUM_CONFIG,waves:SANCTUM_WAVES,stateKey:'sanctumRaid',icon:'🔥',short:'Obsidian Sanctum',boss:SANCTUM_BOSS}
+};
+const raidKeyForBoss=name=>Object.keys(RAID_DEFINITIONS).find(key=>RAID_DEFINITIONS[key].boss===name)||null;
+const isRaidChest=item=>Object.values(RAID_DEFINITIONS).some(entry=>entry.config.chest===item);
+const raidCollectionItems=config=>[...config.chestRewards,...(config.valuableRewards||[])].map(row=>row[0]).filter(Boolean);
+const raidRewardRate=(config,item)=>isRaidValuable(item)?'1/'+fmt(RAID_VALUABLES[item].denominator):config.chestRewards.find(row=>row[0]===item)[1]+'%';
+registerGear('Obsidian Gauntlets',{slot:'gloves',requiredSkill:'defence',requiredLevel:99,strength:50,rangedPower:50,magicPower:50,attackPct:.35,strengthPct:.35,rangedPct:.35,magicPct:.35,defencePct:.25,xpBonus:.30,skillingSpeed:.10,materialSaving:.15});
+registerGear('Eternal Aegis',{slot:'shield',requiredSkill:'defence',requiredLevel:99,defence:120,defencePct:.50,block:50,damageReduction:.15,hp:100,foodSaving:.20});
+registerGear("Void Emperor's Cape",{slot:'cape',requiredSkill:'defence',requiredLevel:99,attackPct:.40,strengthPct:.40,rangedPct:.40,magicPct:.40,defencePct:.40,xpBonus:.85,gatherBonus:.60,luckBonus:.60});
 // Armour from boss hunts is DROP-ONLY. Early sets beat ordinary smithing
 // offence at their levels while sacrificing protection; late sets rival crafted
 // power gear but do not replace the defensive Bulwark/Warden/Spellguard sets.
@@ -3168,18 +3220,18 @@ SKILLS.enchanting.actions.push(
 );
 registerGear('Perfect Amulet',{slot:'amulet',attackPct:.80,strengthPct:.80,defencePct:.80,rangedPct:.80,magicPct:.80,xpBonus:.70,luckBonus:.70});
 registerGear('Perfect Ring',{slot:'ring',attackPct:.55,strengthPct:.55,defencePct:.55,rangedPct:.55,magicPct:.55,xpBonus:.55,gatherBonus:.80,soulDropBonus:.60});
-function selectedRaidKey(){return state.raidChoice==='rift'?'rift':'mountain'}
-function selectedRaidConfig(){return selectedRaidKey()==='rift'?RIFT_CONFIG:RAID_CONFIG}
-function selectedRaidWaves(){return selectedRaidKey()==='rift'?RIFT_WAVES:RAID_WAVES}
+function normalizedRaidKey(key){return Object.hasOwn(RAID_DEFINITIONS,key)?key:'mountain'}
+function selectedRaidKey(){return normalizedRaidKey(state.raidChoice)}
+function selectedRaidConfig(){return RAID_DEFINITIONS[selectedRaidKey()].config}
+function selectedRaidWaves(){return RAID_DEFINITIONS[selectedRaidKey()].waves}
 function selectRaid(key){
  if(state.active?.type==='raid'){toast('Stop your current raid before switching');return}
- state.raidChoice=key==='rift'?'rift':'mountain';state.monsterHp=null;renderMain();save();
+ state.raidChoice=normalizedRaidKey(key);state.monsterHp=null;renderMain();save();
 }
-function raidState(){
- state.raid??={wave:0,completions:0,pendingChests:0};
- state.riftRaid??={wave:0,completions:0,pendingChests:0};
- const raid=selectedRaidKey()==='rift'?state.riftRaid:state.raid;
- raid.wave=Math.max(0,Math.min(selectedRaidWaves().length-1,Math.floor(Number(raid.wave)||0)));
+function raidState(key=selectedRaidKey()){
+ const entry=RAID_DEFINITIONS[normalizedRaidKey(key)];
+ const raid=state[entry.stateKey]??={wave:0,completions:0,pendingChests:0};
+ raid.wave=Math.max(0,Math.min(entry.waves.length-1,Math.floor(Number(raid.wave)||0)));
  raid.completions=Math.max(0,Math.floor(Number(raid.completions)||0));
  raid.pendingChests=Math.max(0,Math.floor(Number(raid.pendingChests)||0));
  return raid;
@@ -3194,11 +3246,16 @@ function riftSovereignRequirements(){
  return (state.raid?.completions||0)<1?['at least 1 Deep Mountain clear']:[];
 }
 
+function raidRequirements(key=selectedRaidKey(),wave=selectedRaidWaves()[raidState().wave]){
+ if(key==='sanctum')return (state.riftRaid?.completions||0)<10?['10 Rift Citadel clears ('+fmt(state.riftRaid?.completions||0)+'/10)']:[];
+ if(key==='rift'&&wave.boss)return riftSovereignRequirements();
+ return [];
+}
 function startRaidWave(){
  const raid=raidState(),wave=selectedRaidWaves()[raid.wave],config=selectedRaidConfig();
  if(combatLevel()<config.unlockCombatLevel){toast('Reach Combat '+config.unlockCombatLevel+' to enter');return}
+ const needs=raidRequirements(selectedRaidKey(),wave);if(needs.length){note('🔒 '+config.name+' requires '+needs.join(', '));toast('Requires '+needs.join(', '));return}
  autoEquipForEnemy(wave);
- if(wave.boss&&selectedRaidKey()==='rift'){const needs=riftSovereignRequirements();if(needs.length){note('🔒 Nyxara requires '+needs.join(', '));toast('Complete Deep Mountain once before Nyxara');return}}
  const problem=combatSupplyError();if(problem){note('⏹ '+problem);toast(problem);return}
  clearActivityFeed();ui.combatLastHit=null;state.active={type:'raid'};state.monsterHp=wave.hp;state.progress=0;
  note(`⛰️ Wave ${raid.wave+1}/${selectedRaidWaves().length}: ${wave.name} · Weak to ${equippedCombatStyle()===wave.weakness?'your style':wave.weakness}`);
@@ -3222,7 +3279,8 @@ function claimPendingRaidChests(){
  refreshDynamic();save();
 }
 function openRaidChest(chestName,mode='one'){
- const config=[RAID_CONFIG,RIFT_CONFIG].find(c=>c.chest===chestName);
+ const entry=Object.values(RAID_DEFINITIONS).find(e=>e.config.chest===chestName);
+ const config=entry?.config;
  if(!config)return;
  const available=count(chestName);
  if(!available)return toast('No chests to open');
@@ -3231,12 +3289,23 @@ function openRaidChest(chestName,mode='one'){
  const rewards={};const uniques={};
  for(let i=0;i<quantity;i++){
   const chosen=weightedPick(config.chestRewards);
-  const name=chosen[0],amount=chosen[2]||1;
-  rewards[name]=(rewards[name]||0)+amount;
-  uniques[name]=(uniques[name]||0)+amount;
+  const name=chosen?.[0],amount=chosen?.[2]||1;
+  if(name){rewards[name]=(rewards[name]||0)+amount;uniques[name]=(uniques[name]||0)+amount;}
+  for(const [item,min,max] of config.guaranteed||[]){
+   rewards[item]=(rewards[item]||0)+min+Math.floor(Math.random()*(max-min+1));
+  }
+  if(config.supplyRewards){
+   const [name,weight,min,max]=weightedPick(config.supplyRewards);
+   const item=name==='Random Ore'?SANCTUM_ORE_TYPES[Math.floor(Math.random()*SANCTUM_ORE_TYPES.length)]:name;
+   rewards[item]=(rewards[item]||0)+min+Math.floor(Math.random()*(max-min+1));
+  }
+  if(config.valuableRewards){
+   const valuable=weightedPick(config.valuableRewards)?.[0];
+   if(valuable){rewards[valuable]=(rewards[valuable]||0)+1;uniques[valuable]=(uniques[valuable]||0)+1;}
+  }
  }
- rewards.Coins=(rewards.Coins||0)+6000*quantity;
- rewards['Soul Shard']=(rewards['Soul Shard']||0)+100*quantity;
+ rewards.Coins=(rewards.Coins||0)+(config.coins??6000)*quantity;
+ if((config.shards??100)>0)rewards['Soul Shard']=(rewards['Soul Shard']||0)+(config.shards??100)*quantity;
  const freed=available===quantity?1:0;
  const needed=Object.keys(rewards).filter(name=>name!=='Coins'&&count(name)===0&&!isPotion(name)).length;
  if(bankUsed()-freed+needed>GAME_CONFIG.bankSlots){
@@ -3252,9 +3321,9 @@ function openRaidChest(chestName,mode='one'){
    toast('Could not open chest. No items consumed.');return;
   }
  }
- const boss=chestName===RIFT_CONFIG.chest?'Nyxara, the Rift Sovereign':'Belroth';
- for(const name of Object.keys(uniques))recordBossDrop(boss,name);
- state.stats.coinsEarned=(state.stats.coinsEarned||0)+6000*quantity;
+ const boss=entry.boss;
+ for(const [name,amount] of Object.entries(uniques))recordBossDrop(boss,name,amount);
+ state.stats.coinsEarned=(state.stats.coinsEarned||0)+rewards.Coins;
  note('🎁 Opened '+quantity+' '+chestName+(quantity===1?'':'s')+'.');
  refreshDynamic();save();
  showChestLootReport(chestName,quantity,rewards);
@@ -3289,7 +3358,7 @@ function finishRaidWave(m){
  if(state.raidAutoRun){
   const upcoming=waves[raid.wave];
   autoEquipForEnemy(upcoming);
-  const requirements=upcoming.boss?(selectedRaidKey()==='mountain'?belrothEntryRequirement():riftSovereignRequirements()):[];
+   const requirements=raidRequirements(selectedRaidKey(),upcoming);
   const supplyError=combatSupplyError();
   if(!requirements.length&&!supplyError){
    state.active={type:'raid'};state.monsterHp=upcoming.hp;
@@ -3691,7 +3760,7 @@ function actionDurationMs(){
  const skill=state.active.skill;
  const equipped=skill==='woodcutting'?state.equipment?.axe:skill==='mining'?state.equipment?.pickaxe:null;
  const toolHaste=equipped?Math.max(0,Number(EQUIPMENT[equipped]?.[skill+'Speed']||0)):0;
- return Math.max(100,base*Math.max(.25,(1-haste)*(1-toolHaste)*(1-asc(skill+'Speed'))));
+ return Math.max(100,base*Math.max(.25,(1-haste)*(1-toolHaste)*(1-asc(skill+'Speed'))*(1-clamp(gearMods().skillingSpeed,0,.75))));
 }
 function perkDescription(perk){
  if(!perk)return '';
@@ -3751,7 +3820,8 @@ function gemMark(item){
 function monsterIcon(monster){
  const name=typeof monster==='string'?monster:monster.name;
  const icons={
-  'Belroth':'👑','Belroth’s Warden':'🛡️','Deep Cave Marauder':'⛏️','Runebound Stoneguard':'🗿','Lurking Gloomstalker':'🦇','Deep Mountain Troll':'🧌',
+  'Valthor, the Eternal Devourer':'🐲','Obsidian Gatekeeper':'🗿','Emberbound Spectre':'👻','Dreadwing Harbinger':'🦇','Obsidian Colossus':'🪨','Voidblade Sentinel':'⚔️','Astral Devourer':'🌌','Valthor’s Herald':'🔥',
+   'Belroth':'👑','Belroth’s Warden':'🛡️','Deep Cave Marauder':'⛏️','Runebound Stoneguard':'🗿','Lurking Gloomstalker':'🦇','Deep Mountain Troll':'🧌',
   'Armoured Cave Sentinel':'🤖','Shadowwing Harpy':'🦅','Ancient Iron Colossus':'🦾','Fallen Expedition Knight':'⚔️','Abyssal Cave Serpent':'🐍','Deepmountain Hexweaver':'🪄',
   'Hillbreaker Giant':'🧌','Broodmother Vesha':'🕷️','Hollow Magister':'🔮','Ashen Warlord':'🔥','Stormwing Matriarch':'🦅','Astral Hierophant':'🌠',
   'Rat':'🐀','Chicken':'🐔','Wandering Peasant':'🧑‍🌾','Goblin':'👺','Skeleton':'💀','Bandit':'🥷','Dwarven Miner':'⛏️','Forest Guardian':'🌳',
@@ -3777,6 +3847,8 @@ function monsterIcon(monster){
 // trim, rivets and crest depend deterministically on its registered item name.
 // No external images or copyrighted game art are needed.
 const ARMOUR_PALETTES=[
+ ['Obsidian ',['#24233a','#b985ff','#12101d','#fae2ad']],
+ ['Eternal Aegis',['#24233a','#b985ff','#12101d','#fae2ad']],
  ['Bronze ',['#9d6138','#e3ae73','#4e3025','#f5d9a2']],
  ['Iron ',['#8995a0','#dae1e7','#404e62','#fff3d0']],
  ['Steel ',['#596c80','#adc0ce','#293849','#e5d3a0']],
@@ -4011,6 +4083,7 @@ function overniaRpgAssetIcon(item){
 }
 
 function itemIcon(item){
+ if(isRaidValuable(item))return RAID_VALUABLES[item].icon;
  if(item==='Relic Fragment')return '🏺';if(Object.hasOwn(ARCH_RELICS,item))return ARCH_RELICS[item][6];
  const rpgArt=overniaRpgAssetIcon(item);if(rpgArt)return rpgArt;
  const batch3Art=batch3Illustration(item);if(batch3Art)return batch3Art;
@@ -4027,7 +4100,7 @@ function itemIcon(item){
  const RAW_FISH_ICONS={Shrimp:'🦐',Sardine:'🐟',Crab:'🦀',Herring:'🐠',Trout:'🐟',Cod:'🐡',Salmon:'🐟',Eel:'🐍',Tuna:'🐟',Lobster:'🦞',Swordfish:'🗡️',Monkfish:'🐡',Shark:'🦈',Anglerfish:'🎣','Manta Ray':'🐋',Leviathan:'🐉'};
  const COOKED_FISH_ICONS={'Cooked Shrimp':'🍤','Cooked Sardine':'🍣','Cooked Crab':'🦀','Cooked Herring':'🍣','Cooked Trout':'🐟','Cooked Cod':'🐡','Cooked Salmon':'🍣','Cooked Eel':'🍢','Cooked Tuna':'🍣','Cooked Lobster':'🦞','Cooked Swordfish':'🍖','Cooked Monkfish':'🍥','Cooked Shark':'🥩','Cooked Anglerfish':'🍥','Cooked Manta Ray':'🍽️','Cooked Leviathan':'🍖'};
  const ITEM_ICON_MAP={
-  [RAID_CONFIG.chest]:'🎁','Coins':'🪙','Soul Shard':'🔹','Belroth Amulet Core':'🧿','Belroth Ring Core':'⚙️','Perfect Amulet (Unf)':'🪬','Perfect Ring (Unf)':'💠','Perfect Amulet':'🪬','Perfect Ring':'💠',
+  [RAID_CONFIG.chest]:'🎁',[RIFT_CONFIG.chest]:'🎁',[SANCTUM_CONFIG.chest]:'🎁','Celestial Feast':'🍱','Coins':'🪙','Soul Shard':'🔹','Belroth Amulet Core':'🧿','Belroth Ring Core':'⚙️','Perfect Amulet (Unf)':'🪬','Perfect Ring (Unf)':'💠','Perfect Amulet':'🪬','Perfect Ring':'💠',
   'Rat Tail':'🪱','Goblin Ear':'👂','Bones':'🦴','Ancient Token':'🏺','Feather':'🪶','Leather':'🧥','Cowhide':'🐄','Thick Hide':'🐃','Goat Horn':'🐐',
   'Raw Chicken':'🍗','Raw Beef':'🥩','Raw Lamb':'🍖','Cooked Chicken':'🍗','Cooked Beef':'🥓','Cooked Lamb':'🍖','Bread':'🍞','Baked Potato':'🥔','Carrot Soup':'🥣','Fish Stew':'🍲','Meat Pie':'🥧','Seafood Platter':'🍽️','Royal Feast':'🍱',
   'Potato':'🥔','Berries':'🫐','Egg':'🥚','Milk':'🥛','Carrot':'🥕','Sunfruit':'🍊','Wheat':'🌾','Flax':'🪢','Mushroom':'🍄','Corn':'🌽',
@@ -4089,8 +4162,9 @@ function itemIcon(item){
  return ({Food:'🍲',Equipment:'🛡️',Materials:'🧵','Rare Drops':'🏺',Loot:'🦴',Farming:'🌱',Seeds:'🌰',Wood:'🪵',Bars:'🧱',Ores:'🪨',Ammunition:'🏹',Gems:'💎',Potions:'🧪'})[cat]||'🧩';
 }
 function itemCategory(item){
+ if(isRaidValuable(item))return 'Rare Drops';
  if(Object.hasOwn(ARCH_RELICS,item))return 'Rare Drops';
- if(item===RAID_CONFIG.chest||item===RIFT_CONFIG.chest||item==='Belroth Amulet Core'||item==='Belroth Ring Core'||item.includes('(Unf)'))return 'Rare Drops';if(item==='Coins')return 'Currency';if(item==='Soul Shard')return 'Soul Shards';if(NONTRADEABLE_ITEMS.has(item))return 'Soul Gems';if(item in RANGED_AMMO)return 'Ammunition';if(item in EQUIPMENT)return 'Equipment';
+ if(isRaidChest(item)||item==='Belroth Amulet Core'||item==='Belroth Ring Core'||item.includes('(Unf)'))return 'Rare Drops';if(item==='Coins')return 'Currency';if(item==='Soul Shard')return 'Soul Shards';if(NONTRADEABLE_ITEMS.has(item))return 'Soul Gems';if(item in RANGED_AMMO)return 'Ammunition';if(item in EQUIPMENT)return 'Equipment';
  if(Object.values(SPECIAL_COMPONENT_DROPS).some(drop=>drop.item===item||drop.extraItem===item))return 'Rare Drops';
  if(item in POTIONS)return 'Potions';if(item in FOOD)return 'Food';
  if(FISH_TO_COOK.includes(item))return 'Fish';if(item.startsWith('Uncut ')||GEMS.includes(item))return 'Gems';
@@ -4149,7 +4223,10 @@ const SELL_VALUE_MULTIPLIERS={
  Equipment:1.6,Potions:1.8,Loot:2.0,'Rare Drops':1.5
 };
 function baseSellPrice(item){
+ if(isRaidValuable(item))return RAID_VALUABLES[item].value;
  if(['Sovereign Visor','Sovereign Carapace','Sovereign Greaves'].includes(item))return 3000000;
+ if(['Obsidian Gauntlets','Eternal Aegis',"Void Emperor's Cape"].includes(item))return 5000000;
+ if(item==='Celestial Feast')return 500;
  if(Object.prototype.hasOwnProperty.call(ENCHANTED_SELL_FLOORS,item))return ENCHANTED_SELL_FLOORS[item];
  if(Object.prototype.hasOwnProperty.call(JEWELLERY_SELL_FLOORS,item))return JEWELLERY_SELL_FLOORS[item];
  const shop=SHOP_ITEMS.find(x=>x.name===item);
@@ -4165,6 +4242,8 @@ function baseSellPrice(item){
  return Math.round(15*multiplier);
 }
 function itemTier(item){
+ if(isRaidValuable(item))return RAID_VALUABLES[item].value>=10000000?'tier-epic':RAID_VALUABLES[item].value>=1000000?'tier-rare':'tier-high';
+ if(['Obsidian Gauntlets','Eternal Aegis',"Void Emperor's Cape",'Celestial Feast',SANCTUM_CONFIG.chest].includes(item))return 'tier-epic';
  if(/Ashen Warlord|Stormwing|Astral (Crown|Vestments|Legwraps)/.test(item))return 'tier-epic';
  if(/Hillbreaker|Broodstalker|Hollowmage/.test(item))return 'tier-rare';
  if(/Forgemaster/.test(item))return 'tier-epic';
@@ -4214,7 +4293,7 @@ for(const action of SKILLS.enchanting.actions){
  if(!action.soulSalvage) action.xp*=2;
 }
 for(const monster of MONSTERS){for(const item of Object.keys(monster.loot))ITEM_META[item]??={category:itemCategory(item)};if(monster.unique)ITEM_META[monster.unique.item]??={category:itemCategory(monster.unique.item)};if(monster.componentDrop){for(const item of [monster.componentDrop.item,monster.componentDrop.extraItem].filter(Boolean))ITEM_META[item]??={category:itemCategory(item)}}for(const key of ['trashTable','seedTable','gemTable'])for(const row of monster[key]||[])ITEM_META[row[0]]??={category:itemCategory(row[0])}}
-for(const item of [...Object.keys(EQUIPMENT),...Object.keys(FOOD),...Object.keys(POTIONS),...Object.keys(FIRE_FUEL),...SHOP_ITEMS.map(x=>x.name),'Coins',...TREASURE_TABLE.map(x=>x[0]),...SOUL_GEMS.map(x=>x.name),'Soul Shard'])ITEM_META[item]??={category:itemCategory(item)};
+for(const item of [...Object.keys(EQUIPMENT),...Object.keys(FOOD),...Object.keys(POTIONS),...Object.keys(FIRE_FUEL),...SHOP_ITEMS.map(x=>x.name),'Coins',...TREASURE_TABLE.map(x=>x[0]),...SOUL_GEMS.map(x=>x.name),'Soul Shard',...Object.values(RAID_DEFINITIONS).map(e=>e.config.chest),...Object.keys(RAID_VALUABLES)])ITEM_META[item]??={category:itemCategory(item)};
 function itemVisualClass(item){
  const classes=[];
  const m=Object.keys(MATERIAL_MARKS).find(k=>item.includes(k));
@@ -4352,7 +4431,7 @@ function buyAltar(id,ask=true){
 // Bonus resources use the existing extra-unit yield convention.
 function ascensionExtra(amount){return Math.floor(amount)+(Math.random()<amount%1?1:0)}
 function ascensionRecipeCost(skill,cost){
- const chance=asc(skill+'Saving');if(!chance)return cost;
+ const chance=clamp(asc(skill+'Saving')+gearMods().materialSaving,0,.90);if(!chance)return cost;
  // Never duplicate equipment, charged staves or soulbound valuables through a saved ingredient.
  return Object.fromEntries(Object.entries(cost||{}).map(([item,n])=>[item,EQUIPMENT[item]||NONTRADEABLE_ITEMS.has(item)?n:n-ascensionExtra(n*chance)]));
 }
@@ -4415,7 +4494,7 @@ function newGame(){return {
  coins:250,bank:{'Soul Shard':10},potions:{},bankTabs:[],bankAssignments:{},equipment:Object.fromEntries(EQUIP_SLOTS.map(x=>[x,null])),
   loadouts:defaultLoadouts(),equippedLoadoutIndex:null,favoriteViews:[],autoSwitchWeakness:false,raidAutoRun:true,
  recipeLayoutVersion:25,
- pets:{},activePet:null,collectionLog:{},hp:10,monsterIndex:0,monsterHp:null,world:{location:'hearthwick',visited:['hearthwick'],started:{},completed:[],hires:[],mapZoom:1},raid:{wave:0,completions:0,pendingChests:0},riftRaid:{wave:0,completions:0,pendingChests:0},raidChoice:'mountain',combatStyle:'attack',combatTraining:{melee:['attack'],ranged:['ranged'],magic:['magic']},rangedAmmo:'Bronze Arrows',staffCharges:{},magicShardCasts:0,
+ pets:{},activePet:null,collectionLog:{},hp:10,monsterIndex:0,monsterHp:null,world:{location:'hearthwick',visited:['hearthwick'],started:{},completed:[],hires:[],mapZoom:1},raid:{wave:0,completions:0,pendingChests:0},riftRaid:{wave:0,completions:0,pendingChests:0},sanctumRaid:{wave:0,completions:0,pendingChests:0},raidChoice:'mountain',combatStyle:'attack',combatTraining:{melee:['attack'],ranged:['ranged'],magic:['magic']},rangedAmmo:'Bronze Arrows',staffCharges:{},magicShardCasts:0,
  autoEat:{enabled:false,food:'Cooked Shrimp',threshold:30,unlocked70:false},
  active:null,progress:0,actionMs:GAME_CONFIG.actionMs,
  fireUntil:0,fireLastFuel:null,bonfireUntil:0,bonfireBoost:0,autoRepot:{},buffs:{},stats:emptyStats(),claimed:[],
@@ -4559,7 +4638,7 @@ const levelFromXp=xp=>{
  return low;
 };
 const label=s=>SKILLS[s]?.name||s.replace(/^./,c=>c.toUpperCase());
-const maxHp=()=>Math.floor(levelFromXp(state.xp.hitpoints||0)*10+asc('hp')+townBonus('hp'));
+const maxHp=()=>Math.floor(levelFromXp(state.xp.hitpoints||0)*10+asc('hp')+townBonus('hp')+Object.values(state.equipment||{}).reduce((sum,item)=>sum+(EQUIPMENT[item]?.hp||0),0));
 const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
 function combatLevel(){
  // Defence and HP always count. The best of melee (Attack + Strength),
@@ -4684,7 +4763,7 @@ function restore(){
   if(migratedStats.bySkill.herblore!==undefined&&migratedStats.bySkill.alchemy===undefined)migratedStats.bySkill.alchemy=migratedStats.bySkill.herblore;
   const migratedHires=Array.isArray(raw.world?.hires)?raw.world.hires:(raw.world?.hire?[raw.world.hire]:[]);
   state={...base,...raw,xp:{...base.xp,...raw.xp},
-   coins:Math.max(0,Number(raw.coins??raw.bank.Coins??base.coins)||0),bank:{...raw.bank},potions:{...(raw.potions||{})},raid:{...base.raid,...(raw.raid||{})},world:{...base.world,...(raw.world||{}),visited:Array.isArray(raw.world?.visited)?raw.world.visited.filter(id=>OVERNIA_PLACE_BY_ID[id]):['hearthwick'],started:{...(raw.world?.started||{})},completed:Array.isArray(raw.world?.completed)?raw.world.completed:[],hires:migratedHires.filter(h=>h&&typeof h.id==='string'),mapZoom:Math.min(3.5,Math.max(1,Number(raw.world?.mapZoom)||1))},bankTabs:Array.isArray(raw.bankTabs)?raw.bankTabs.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').slice(0,30).map(t=>({id:t.id,name:t.name.slice(0,25)})):[],bankAssignments:{...(raw.bankAssignments||{})},equipment:{...base.equipment,...(raw.equipment||{})},
+   coins:Math.max(0,Number(raw.coins??raw.bank.Coins??base.coins)||0),bank:{...raw.bank},potions:{...(raw.potions||{})},raid:{...base.raid,...(raw.raid||{})},riftRaid:{...base.riftRaid,...(raw.riftRaid||{})},sanctumRaid:{...base.sanctumRaid,...(raw.sanctumRaid||{})},raidChoice:normalizedRaidKey(raw.raidChoice),world:{...base.world,...(raw.world||{}),visited:Array.isArray(raw.world?.visited)?raw.world.visited.filter(id=>OVERNIA_PLACE_BY_ID[id]):['hearthwick'],started:{...(raw.world?.started||{})},completed:Array.isArray(raw.world?.completed)?raw.world.completed:[],hires:migratedHires.filter(h=>h&&typeof h.id==='string'),mapZoom:Math.min(3.5,Math.max(1,Number(raw.world?.mapZoom)||1))},bankTabs:Array.isArray(raw.bankTabs)?raw.bankTabs.filter(t=>t&&typeof t.id==='string'&&typeof t.name==='string').slice(0,30).map(t=>({id:t.id,name:t.name.slice(0,25)})):[],bankAssignments:{...(raw.bankAssignments||{})},equipment:{...base.equipment,...(raw.equipment||{})},
    loadouts:normalizeLoadouts(raw.loadouts),equippedLoadoutIndex:Number.isInteger(raw.equippedLoadoutIndex)&&raw.equippedLoadoutIndex>=0&&raw.equippedLoadoutIndex<5?raw.equippedLoadoutIndex:null,favoriteViews:Array.isArray(raw.favoriteViews)?[...new Set(raw.favoriteViews.filter(v=>typeof v==='string'))].slice(0,5):[],autoSwitchWeakness:raw.autoSwitchWeakness===true,raidAutoRun:raw.raidAutoRun!==false,
    rangedAmmo:raw.rangedAmmo||'Bronze Arrows',staffCharges:{...(raw.staffCharges||{})},magicShardCasts:raw.magicShardCasts!=null?Math.max(0,Math.floor(Number(raw.magicShardCasts)||0)):Object.values(raw.staffCharges||{}).reduce((sum,n)=>sum+Math.max(0,Math.floor(Number(n)||0)),0),
    autoEat:{...base.autoEat,...(raw.autoEat||{})},buffs:{...(raw.buffs||{})},autoRepot:{...(raw.autoRepot||{})},
@@ -4692,7 +4771,7 @@ function restore(){
    claimed:Array.isArray(raw.claimed)?raw.claimed:[],
    active:validSavedActivity(raw.active)?raw.active:null,
    progress:clamp(Number(raw.progress)||0,0,99.999),
-   monsterHp:Number.isFinite(Number(raw.monsterHp))&&Number(raw.monsterHp)>0?Number(raw.monsterHp):(raw.active?.type==='raid'?(raw.raidChoice==='rift'?RIFT_WAVES:RAID_WAVES)[Math.min((raw.raidChoice==='rift'?RIFT_WAVES:RAID_WAVES).length-1,Math.max(0,Number((raw.raidChoice==='rift'?raw.riftRaid:raw.raid)?.wave)||0))].hp:MONSTERS[raw.monsterIndex]?.hp)};
+   monsterHp:Number.isFinite(Number(raw.monsterHp))&&Number(raw.monsterHp)>0?Number(raw.monsterHp):null};
   // v3.25: return unused legacy Feather Bundles to their original Feathers.
   const bundles=Math.max(0,Number(state.bank['Feather Bundle'])||0);
   if(bundles)state.bank.Feather=(Number(state.bank.Feather)||0)+bundles*2;
@@ -4733,8 +4812,10 @@ function restore(){
   if(!RANGED_AMMO[state.rangedAmmo])state.rangedAmmo='Bronze Arrows';
   for(const [name,charges] of Object.entries(state.staffCharges))state.staffCharges[name]=clamp(Math.floor(Number(charges)||0),0,MAGIC_STAVES[name]?.maxCharges||0);
   state.monsterIndex=MONSTERS[state.monsterIndex]?state.monsterIndex:0;
-  raidState();
+  for(const key of Object.keys(RAID_DEFINITIONS))raidState(key);
+  if(state.active?.type==='raid'&&selectedRaidKey()==='sanctum'&&(combatLevel()<selectedRaidConfig().unlockCombatLevel||raidRequirements().length)){state.active=null;state.monsterHp=null;state.progress=0;}
   if(state.active?.type==='raid')state.monsterHp=clamp(Number(state.monsterHp)||selectedRaidWaves()[raidState().wave].hp,1,selectedRaidWaves()[raidState().wave].hp);
+  if(state.active?.type==='combat'&&!state.monsterHp)state.monsterHp=MONSTERS[state.monsterIndex].hp;
   if(!FOOD[state.autoEat.food])state.autoEat.food='Cooked Shrimp';
   const threshold=Number(state.autoEat.threshold);
   state.autoEat.threshold=autoEatThresholds().includes(threshold)?threshold:30;
@@ -4802,7 +4883,7 @@ function equipEquipmentLoadout(index,{automatic=false}={}){
  if(automatic&&LOADOUT_SLOTS.every(slot=>state.equipment[slot]===ready.equipment[slot]))return true;
  // All validations are finished before either the bank or the equipment changes.
  state.bank=ready.bank;
- state.equipment=ready.equipment;
+ state.equipment=ready.equipment;state.hp=Math.min(state.hp,maxHp());
  state.equippedLoadoutIndex=index;
  if(!automatic){note(`🛡️ Equipped ${row.name} · ${equippedCombatStyle()} combat style.`);save();refreshDynamic()}
  else if(!offlineRunning)note(`🔁 ${row.name} set equipped for ${row.role} weakness.`);
@@ -4865,7 +4946,7 @@ function combatAutoSwitchHtml(){
 }
 function gearMods(equipment=state.equipment){
  const mods={attackPct:0,strengthPct:0,defencePct:0,rangedPct:0,magicPct:0,rangedAccuracy:0,rangedPower:0,magicAccuracy:0,magicPower:0,xpBonus:0,luckBonus:0,soulDropBonus:0,gatherBonus:0,woodcuttingYield:0,miningYield:0,fishingYield:0,agricultureYield:0,
- fletchingXpBonus:0,craftingXpBonus:0,smithingXpBonus:0,alchemyXpBonus:0,enchantingXpBonus:0,miningXpBonus:0,defence:0,block:0,attack:0,strength:0};
+ fletchingXpBonus:0,craftingXpBonus:0,smithingXpBonus:0,alchemyXpBonus:0,enchantingXpBonus:0,miningXpBonus:0,defence:0,block:0,attack:0,strength:0,skillingSpeed:0,materialSaving:0,damageReduction:0,hp:0,foodSaving:0};
  for(const name of Object.values(equipment)){const piece=EQUIPMENT[name]||{};for(const key of Object.keys(mods))mods[key]+=Number(piece[key]||0)}
  for(const set of activeSetBonuses(equipment)){
   for(const threshold of [set.two,...(set.count===3?[set.three]:[])]){
@@ -5265,7 +5346,7 @@ function completeCombat(){
   // Max hits are offensive strength; actual damage is reduced by protection.
   // Percentage armour makes Defence and tank gear meaningful at high damage.
   const armourReduction=clamp(.04+effectiveDefence/900,.04,.55);
-  incoming=Math.max(0,Math.floor(rawHit*(1-armourReduction))-Math.max(0,mods.block||0));
+  incoming=Math.max(0,Math.floor(rawHit*(1-armourReduction)*(1-clamp(mods.damageReduction,0,.90)))-Math.max(0,mods.block||0));
   // Forgemaster's final phase: every fifth counterattack deals 300 additional
   // true damage, ignoring Defence, armour and flat block, even on a missed hit.
   if(m.name==='The Forsaken Forgemaster'&&state.monsterHp<m.hp*.25){
@@ -5296,7 +5377,7 @@ function eat(item,auto=false){
  if(!FOOD[item]||count(item)<1)return false;
  if(state.hp>=maxHp())return false;
  const heal=Math.min(foodHeal(item),maxHp()-state.hp);
- if(Math.random()>=asc('foodSaving'))add(item,-1);state.hp+=heal;
+ if(Math.random()>=clamp(asc('foodSaving')+gearMods().foodSaving,0,.90))add(item,-1);state.hp+=heal;
  note(`🍽️ ${auto?'Auto Eat':'Ate'}: ${item} +${heal} HP`);
  return true;
 }
@@ -5352,7 +5433,7 @@ function equip(item){
  // Removing one of the item first may free a stack for the replaced equipment.
  add(item,-1);
  if(old&&!add(old,1)){add(item,1);note('🏦 Bank full. Cannot swap equipment.');return}
- state.equipment[slot]=item;
+ state.equipment[slot]=item;state.hp=Math.min(state.hp,maxHp());
  if(!TOOLBELT_SLOTS.includes(slot))state.equippedLoadoutIndex=null;
  note(`🛡️ Equipped ${item} (${slot}).`);refreshDynamic();renderGearPicker();save();
 }
@@ -5360,7 +5441,7 @@ function unequip(slot){
  if(!EQUIP_SLOTS.includes(slot))return;
  const item=state.equipment[slot];if(!item)return;
  if(!add(item,1)){note('🏦 Bank full. Free a stack before unequipping.');return}
- state.equipment[slot]=null;if(!TOOLBELT_SLOTS.includes(slot))state.equippedLoadoutIndex=null;note(`Unequipped ${item}.`);refreshDynamic();renderGearPicker();save();
+ state.equipment[slot]=null;state.hp=Math.min(state.hp,maxHp());if(!TOOLBELT_SLOTS.includes(slot))state.equippedLoadoutIndex=null;note(`Unequipped ${item}.`);refreshDynamic();renderGearPicker();save();
 }
 function sellPrice(item){const base=baseSellPrice(item),offer=SHOP_ITEMS.find(x=>x.name===item);return Math.max(1,Math.floor(Math.min(base*(1+asc('sellBonus')),offer?offer.price-1:Infinity)))}
 function sell(item,qty){
@@ -6361,27 +6442,29 @@ function filterRecipeCards(){
 }
 
 function raidPanelHtml(){
- const raid=raidState(),config=selectedRaidConfig(),waves=selectedRaidWaves(),rift=selectedRaidKey()==='rift',wave=waves[raid.wave],isBoss=!!wave.boss,playing=state.active?.type==='raid';
+ const raid=raidState(),config=selectedRaidConfig(),waves=selectedRaidWaves(),key=selectedRaidKey(),entry=RAID_DEFINITIONS[key],rift=key==='rift',sanctum=key==='sanctum',wave=waves[raid.wave],isBoss=!!wave.boss,playing=state.active?.type==='raid';
  const unlocked=combatLevel()>=config.unlockCombatLevel;
  const planned=matchingAutoEquipment(wave);
  const plannedEquipment=planned?.equipment||state.equipment;
- const bossMissing=isBoss?(rift?riftSovereignRequirements(plannedEquipment):belrothEntryRequirement(plannedEquipment)):[];
+ const bossMissing=raidRequirements(key,wave);
  const supplies=combatSupplyError(plannedEquipment);
  const canStart=unlocked&&!playing&&!bossMissing.length&&!supplies;
- return `<div class="tabs"><button data-select-raid="mountain" ${rift?'':'class="selected"'}>⛰️ Deep Mountain</button><button data-select-raid="rift" ${rift?'class="selected"':''}>🌑 Rift Citadel</button></div><section class="raid-panel" aria-label="${config.name}">
+ return `<div class="tabs">${Object.entries(RAID_DEFINITIONS).map(([k,e])=>`<button data-select-raid="${k}" ${key===k?'class="selected"':''}>${e.icon} ${e.short}</button>`).join('')}</div><section class="raid-panel" aria-label="${config.name}">
  <div class="raid-heading"><div><div class="eyebrow">⛰️ ENDGAME RAID · SAVED CHECKPOINTS</div><h3>${config.name}</h3>
- <p>${waves.length} waves · Fight your way to ${rift?'Nyxara':'Belroth'}. Each completed wave is saved, even if you die, log out or change equipment. Use each enemy's weakness.</p></div><span class="raid-score">🏆 ${fmt(raid.completions)} clears</span></div>
+ <p>${waves.length} waves · Fight your way to ${esc(entry.boss)}. Each completed wave is saved, even if you die, log out or change equipment. Use each enemy's weakness.</p></div><span class="raid-score">🏆 ${fmt(raid.completions)} clears</span></div>
  <div class="raid-auto-config"><label class="checkbox-row"><input type="checkbox" data-raid-auto-run ${state.raidAutoRun?'checked':''}> Auto-continue waves & repeat raids</label><small>Stops if you die, run out of supplies or cannot enter a final boss.</small></div>
  <div class="raid-progress"><div style="width:${raid.wave/waves.length*100}%"></div></div>
  <div class="raid-waves">${waves.map((m,i)=>`<span class="raid-wave ${i<raid.wave?'raid-cleared':i===raid.wave?'raid-current':'raid-locked'}" title="Wave ${i+1}: ${esc(m.name)} · Weak to ${m.weakness}">${i<raid.wave?'✓':i===raid.wave?'⚔️':'🔒'} ${i+1}</span>`).join('')}</div>
  <div class="raid-current"><div><strong>${isBoss?'👑':'⚔️'} Wave ${raid.wave+1}/${waves.length} · ${esc(wave.name)}</strong>
  <div class="raid-details">${fmt(wave.hp)} HP · Defence ${wave.def} · Max hit ${wave.maxHit} · <b>Weakness: ${weaknessLabel(wave.weakness)}</b></div></div>
- <div class="monster-actions"><button data-inspect-raid="${raid.wave}">🔎 Inspect</button><button data-raid-start ${canStart?'':'disabled'}>${playing?'Fighting…':isBoss?(rift?'⚔️ Face Nyxara':'⚔️ Face Belroth'):'Enter wave '+(raid.wave+1)}</button></div></div>
- ${!unlocked?`<div class="raid-warning">🔒 Requires Combat Level ${config.unlockCombatLevel} to enter.</div>`:isBoss&&bossMissing.length?`<div class="raid-warning">🔒 Final boss requires ${esc(bossMissing.join(', '))}. Gear is not restricted, but previous best-in-slot equipment and plenty of food are strongly recommended.</div>`:supplies?`<div class="raid-warning">${esc(supplies)}</div>`:''}
- <div class="raid-tip">🗡️ Melee · 🏹 Ranged · 🪄 Magic — use the correct style, change weapons in Equipment, and restock food between waves. Belroth has no additional level or equipment requirements; strong gear is recommended. Nyxara requires a Deep Mountain clear, but has NO equipment requirement. Nyxara hits up to 1,600 raw damage before armour. Auto Eat remains enabled, but its threshold can leave you vulnerable to a lethal hit; manual eating and careful timing are essential.</div>
+ <div class="monster-actions"><button data-inspect-raid="${raid.wave}">🔎 Inspect</button><button data-raid-start ${canStart?'':'disabled'}>${playing?'Fighting…':isBoss?('⚔️ Face '+entry.boss.split(',')[0]):'Enter wave '+(raid.wave+1)}</button></div></div>
+ ${!unlocked?`<div class="raid-warning">🔒 Requires Combat Level ${config.unlockCombatLevel} to enter.</div>`:bossMissing.length?`<div class="raid-warning">🔒 ${sanctum?'Entry':'Final boss'} requires ${esc(bossMissing.join(', '))}. Gear is not restricted, but previous best-in-slot equipment and plenty of food are strongly recommended.</div>`:supplies?`<div class="raid-warning">${esc(supplies)}</div>`:''}
+ <div class="raid-tip">🗡️ Melee · 🏹 Ranged · 🪄 Magic — use the correct style, change weapons in Equipment, and restock food between waves. Belroth has no additional level or equipment requirements; strong gear is recommended. Nyxara requires a Deep Mountain clear, but has NO equipment requirement. ${sanctum?'Obsidian Sanctum requires 10 Rift Citadel clears. Valthor has 100,000 HP and hits up to 1,550 before armour. Strong defences, Auto Eat at 70% and matching weakness loadouts are recommended.':'Nyxara hits up to 1,600 raw damage before armour. Auto Eat remains enabled, but its threshold can leave you vulnerable to a lethal hit; manual eating and careful timing are essential.'}</div>
  <details class="raid-guide"><summary>🗺️ All ${waves.length} raid waves and weaknesses</summary><div class="raid-guide-list">${waves.map((m,i)=>`<div class="${i===raid.wave?'active':''}"><span>${i+1}. ${esc(m.name)}</span><b>${weaknessLabel(m.weakness)}</b><button data-inspect-raid="${i}" type="button">Inspect</button></div>`).join('')}</div></details>
- <div class="raid-loot"><strong>🎁 ${config.chest}</strong><p>${rift?'Nyxara awards a cache with a chance at the Sovereign hybrid set (10% per piece), rare herbs and Prismatic Soul Gems. Full set boosts melee, ranged and magic.':'The final boss awards a chest with Coins, Soul Shards, rare weapons and jewellery cores.'}</p>
- <div class="raid-chest-row"><span>🎁 Chests owned: <b>${fmt(count(config.chest))}</b></span>
+ <div class="raid-loot"><strong>🎁 ${config.chest}</strong><p>${sanctum?'Each cache guarantees 500,000 GP and one of five equally likely supply rewards. 5% chance per unique gear piece; 10% Prismatic Soul Gem. Separate sell-only crystal roll (100,000–100,000,000 GP). Vexaris: 1 in 1,500 boss kills.':rift?'Nyxara awards a cache with a chance at the Sovereign hybrid set (10% per piece), rare herbs and Prismatic Soul Gems. Full set boosts melee, ranged and magic.':'The final boss awards a chest with Coins, Soul Shards, rare weapons and jewellery cores.'}</p>
+  ${sanctum?`<div class="collection-items"><strong>Supplies · 1 reward per chest</strong>${config.supplyRewards.map(([name,weight,min,max])=>`<div class="collection-item" ${name==='Random Ore'?'':`data-item-preview="${esc(name)}"`}><span>${name==='Random Ore'?'⛏️':itemIcon(name)} ${esc(name)} · ×${fmt(min)}–${fmt(max)}</span><strong>1/5</strong></div>`).join('')}<small>Random Ore: one randomly selected ore type, including Coal.</small></div>` : ''}
+  ${sanctum?`<div class="collection-items"><strong>Unique loot &amp; valuables</strong>${raidCollectionItems(config).map(name=>`<div class="collection-item" data-item-preview="${esc(name)}"><span>${itemIcon(name)} ${esc(name)}${isRaidValuable(name)?' · '+fmt(RAID_VALUABLES[name].value)+' GP':''}</span><strong>${raidRewardRate(config,name)}</strong></div>`).join('')}</div>` : ''}
+  <div class="raid-chest-row"><span>🎁 Chests owned: <b>${fmt(count(config.chest))}</b></span>
  <button data-open-raid-chest="${esc(config.chest)}" data-chest-mode="one" ${count(config.chest)>0?'':'disabled'}>Open 1</button><button data-open-raid-chest="${esc(config.chest)}" data-chest-mode="all" ${count(config.chest)>0?'':'disabled'}>Open All</button>
  ${raid.pendingChests?`<button data-raid-claim-pending>Claim ${fmt(raid.pendingChests)} saved chest(s)</button>`:''}</div></div>
  </section>`;
@@ -6403,7 +6486,7 @@ function inspectMonster(index,raid=false){
  const treasurePct=pct(treasureChance());
  let drops=[];
  if(raid){
-  drops=m.boss?[monsterLootRow(RAID_CONFIG.chest,'Guaranteed on Belroth defeat · chest contains coins, Soul Shards and a rare item',true)]:[];
+  const config=selectedRaidConfig();drops=m.boss?[monsterLootRow(config.chest,'Guaranteed on '+m.name+' defeat',true),...(config.guaranteed||[]).map(([item,min,max])=>monsterLootRow(item,'Guaranteed in chest · ×'+min+'–'+max)),...(config.supplyRewards||[]).map(([name,weight,min,max])=>name==='Random Ore'?`<div class="monster-loot-row"><span>⛏️</span><div><b>Random Ore</b><small>1/5 per chest · ×${fmt(min)}–${fmt(max)} · one random ore type (Coal included)</small></div></div>`:monsterLootRow(name,'1/5 per chest · ×'+fmt(min)+'–'+fmt(max))),...raidCollectionItems(config).map(item=>monsterLootRow(item,raidRewardRate(config,item)+' per chest'+(isRaidValuable(item)?' · Sell-only · '+fmt(RAID_VALUABLES[item].value)+' GP base value':''),true)),monsterLootRow(BOSS_PETS[m.name][0],'Pet · 1 in '+fmt(Math.round(1/BOSS_PETS[m.name][1])),true)]:[];
  }else{
   for(const [name,qty] of Object.entries(m.loot||{}))drops.push(monsterLootRow(name,name==='Coins'?'Guaranteed · amount varies':`65% per kill · up to ×${qty}`));
   for(const type of ['trash','seed','gem'])if(m[type+'Table']?.length){
@@ -6417,11 +6500,11 @@ function inspectMonster(index,raid=false){
  }
  const set=GEAR_SETS.find(s=>s.name===m.gearSet);
  el('monsterInspectTitle').textContent=(m.boss?'👑 ':'🔎 ')+m.name;
- out.innerHTML=`<div class="monster-inspect-header"><span class="monster-inspect-icon">${monsterIcon(m)}</span><div><b>${esc(m.name)} · Level ${m.level}</b><p class="small subdued">${raid?'Deep Mountain Expedition · Wave '+(index+1):m.boss?(m.bossTier==='early'?'Early-game boss · accessible with level-appropriate gear':'Late-game power boss · expect a long fight'):'Regular monster'}<br>Weak to ${weaknessLabel(m.weakness)}</p></div></div>
+ out.innerHTML=`<div class="monster-inspect-header"><span class="monster-inspect-icon">${monsterIcon(m)}</span><div><b>${esc(m.name)} · Level ${m.level}</b><p class="small subdued">${raid?selectedRaidConfig().name+' · Wave '+(index+1):m.boss?(m.bossTier==='early'?'Early-game boss · accessible with level-appropriate gear':'Late-game power boss · expect a long fight'):'Regular monster'}<br>Weak to ${weaknessLabel(m.weakness)}</p></div></div>
  <div class="monster-inspect-metrics">${[['HP',fmt(m.hp)],['Defence',fmt(m.def)],['Attack',fmt(m.atk)],['Max hit',fmt(m.maxHit)],['Counter style',weaknessLabel(m.weakness)],['Kills',fmt(state.stats.kills[m.name]||0)]].map(([k,v])=>`<div><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join('')}</div>
  ${set?`<div class="info-box"><b>🎽 ${esc(set.name)} power set</b><p>Two equipped pieces: ${esc(describeSetBonus(set.two))}.<br>Three equipped pieces: ${esc(describeSetBonus(set.three))} <em>(stacks with two-piece bonus)</em>.</p><small>Exclusive drop-only armour, not available in the shop.</small></div>`:''}
  <h3 class="section-title">🎁 ${raid?'Raid reward':'Drop tables & unique items'}</h3><div class="monster-loot-list">${drops.join('')}</div>
- <p class="monster-inspect-hint">${raid?'Raid enemies have a saved checkpoint. Only Belroth grants a guaranteed chest.':'All side tables are rolled separately. '+(m.boss?'Each boss armour piece has its own independent roll. ':'')+'Every kill can also grant a Soul Gem ('+pct(soulGemChance('combat'))+'), Soul Shards and treasure gems ('+treasurePct+'). Luck modifies uniques and boss armour drops.'}</p>
+ <p class="monster-inspect-hint">${raid?'Raid enemies have a saved checkpoint. The final boss grants a guaranteed chest.':'All side tables are rolled separately. '+(m.boss?'Each boss armour piece has its own independent roll. ':'')+'Every kill can also grant a Soul Gem ('+pct(soulGemChance('combat'))+'), Soul Shards and treasure gems ('+treasurePct+'). Luck modifies uniques and boss armour drops.'}</p>
  <div class="monster-actions">${raid?`<button data-inspect-close>Close details</button>`:`<button data-inspect-fight="${index}">⚔️ Fight ${esc(m.name)}</button><button data-inspect-close>Close</button>`}</div>`;
  overlay.hidden=false;
 }
@@ -6886,8 +6969,8 @@ function gearDescription(info){
  const rows=[];
  for(const [key,val] of Object.entries(info)){
   if(['slot','requiredLevel','requiredSkill','combatType','maxCharges','doubleHit'].includes(key))continue;
-  const names={rangedAccuracy:'Ranged accuracy',rangedPower:'Ranged strength',magicAccuracy:'Magic accuracy',magicPower:'Magic strength',rangedPct:'Ranged bonus',magicPct:'Magic bonus',attack:'Melee accuracy',strength:'Melee strength',defence:'Defence',block:'Block',attackPct:'Accuracy',strengthPct:'Strength',defencePct:'Defence',xpBonus:'All skill XP',luckBonus:'Treasure & unique luck',gatherBonus:'Gathering bonus',woodcuttingYield:'Woodcutting yield',miningYield:'Mining yield',fishingYield:'Fishing yield',agricultureYield:'Agriculture yield',soulDropBonus:'Soul Gem find chance',fletchingXpBonus:'Fletching XP',craftingXpBonus:'Crafting XP',smithingXpBonus:'Smithing XP',alchemyXpBonus:'Alchemy XP',enchantingXpBonus:'Enchanting XP',miningXpBonus:'Mining XP'};
-  if(names[key])rows.push(`${names[key]} +${key.endsWith('Pct')||key.endsWith('Bonus')||key.endsWith('Yield')?pct(val):val}`);
+  const names={rangedAccuracy:'Ranged accuracy',rangedPower:'Ranged strength',magicAccuracy:'Magic accuracy',magicPower:'Magic strength',rangedPct:'Ranged bonus',magicPct:'Magic bonus',attack:'Melee accuracy',strength:'Melee strength',defence:'Defence',block:'Block',attackPct:'Accuracy',strengthPct:'Strength',defencePct:'Defence',xpBonus:'All skill XP',luckBonus:'Treasure & unique luck',gatherBonus:'Gathering bonus',woodcuttingYield:'Woodcutting yield',miningYield:'Mining yield',fishingYield:'Fishing yield',agricultureYield:'Agriculture yield',soulDropBonus:'Soul Gem find chance',fletchingXpBonus:'Fletching XP',craftingXpBonus:'Crafting XP',smithingXpBonus:'Smithing XP',alchemyXpBonus:'Alchemy XP',enchantingXpBonus:'Enchanting XP',miningXpBonus:'Mining XP',skillingSpeed:'Shorter skilling actions',materialSaving:'Material saving chance',damageReduction:'Extra damage reduction',hp:'Max HP',foodSaving:'Food saving chance'};
+  if(names[key])rows.push(`${names[key]} +${key.endsWith('Pct')||key.endsWith('Bonus')||key.endsWith('Yield')||['skillingSpeed','materialSaving','damageReduction','foodSaving'].includes(key)?pct(val):val}`);
  }
  return rows.join(' · ')||'Equipment';
 }
@@ -6927,7 +7010,7 @@ function itemTooltipHtml(item){
   return `<div class="tooltip-set"><b>${esc(set.name)} set · ${projected}/3 ${projected>current?`(+${projected-current})`:''}</b><small>2 pieces: ${esc(describeSetBonus(set.two))}</small><small>3 pieces: ${esc(describeSetBonus(set.three))}</small></div>`;
  }).join(''):'';
  const actualStats=rows.length?`<div class="tooltip-stats">${rows.join('')}</div>`:'';
- const effect=info?null:POTIONS[item]?.description|| (FOOD[item]?`Restores ${fmt(foodHeal(item))} HP`:null);
+ const effect=info?null:isRaidValuable(item)?'Sell-only Sanctum treasure · '+fmt(sellPrice(item))+' GP sell value (base '+fmt(RAID_VALUABLES[item].value)+' GP)':POTIONS[item]?.description|| (FOOD[item]?`Restores ${fmt(foodHeal(item))} HP`:null);
  return `<div class="tooltip-head">${itemArt(item,true)}<div><strong>${esc(item)}</strong><small>${esc(category)}${req?.skill?` · ${esc(label(req.skill))} Lv ${req.level}`:''}</small></div></div>
  <div class="tooltip-owned">${oldGear[info?.slot]===item?'✓ Equipped · ':''}Owned: ${fmt(owned)}</div>
  ${actualStats}${maxRows?`<div class="tooltip-max">${maxRows}</div>`:''}${sets}${effect?`<p>${esc(effect)}</p>`:''}
@@ -7003,9 +7086,9 @@ function renderBankDetail(scope){
   return;
  }
  const equipment=EQUIPMENT[item],potion=POTIONS[item],food=FOOD[item],fuel=FIRE_FUEL[item];
- const detail=item===RAID_CONFIG.chest||item===RIFT_CONFIG.chest?'Raid reward chest. Open to receive raid loot, Coins and Soul Shards. Cannot be traded.' : NONTRADEABLE_ITEMS.has(item)?'Soulbound. Cannot be bought, sold or traded. Used to power Enchanting recipes.':equipment?gearDescription(equipment):potion?potion.description:food?`Restores ${food} HP`:fuel?`Burns for ${timeFmt(fuel)} in your Cooking fire`:`Stackable ${itemCategory(item).toLowerCase()} item`;
+ const detail=isRaidValuable(item)?'Sell-only Sanctum treasure. Not used in any recipe or salvaging.':isRaidChest(item)?(item===SANCTUM_CONFIG.chest?'Raid reward chest. Guaranteed 500,000 GP and one of five supply drops (Celestial Feast, Dragonite Bars, Cooked Sharks, Extreme Battle Potions or a random ore type); chance of unique gear and a separate sell-only crystal roll. Cannot be traded.':'Raid reward chest. Open to receive raid loot, Coins and Soul Shards. Cannot be traded.') : NONTRADEABLE_ITEMS.has(item)?'Soulbound. Cannot be bought, sold or traded. Used to power Enchanting recipes.':equipment?gearDescription(equipment):potion?potion.description:food?`Restores ${food} HP`:fuel?`Burns for ${timeFmt(fuel)} in your Cooking fire`:`Stackable ${itemCategory(item).toLowerCase()} item`;
  const content=`<div class="selected-item">${itemArt(item,true)}<h4>${esc(item)} ×${fmt(count(item))}</h4><p>${esc(detail)}</p><p class="gold">${isTradeable(item)?`Sell value: ${fmt(sellPrice(item))} Coins each`:"🔒 SOULBOUND · Untradeable"}</p><div class="controls">
- ${[RAID_CONFIG.chest,RIFT_CONFIG.chest].includes(item)?`<button data-open-raid-chest="${esc(item)}" data-chest-mode="one">🎁 Open 1</button><button data-open-raid-chest="${esc(item)}" data-chest-mode="all">🎁 Open All</button>`:''}
+ ${isRaidChest(item)?`<button data-open-raid-chest="${esc(item)}" data-chest-mode="one">🎁 Open 1</button><button data-open-raid-chest="${esc(item)}" data-chest-mode="all">🎁 Open All</button>`:''}
  ${equipment?`<button data-equip="${esc(item)}">Equip</button>`:''}
  ${food?`<button data-eat="${esc(item)}" ${state.hp>=maxHp()?'disabled':''}>Eat +${foodHeal(item)} HP</button>`:''}
  ${potion?`<button data-use-potion="${esc(item)}">Use potion</button>`:''}
@@ -7269,7 +7352,7 @@ function renderRaidLive(){
 
 // Collection shortcuts select the encounter, never start a fight or skip raid waves.
 function openCollectionBoss(name){
- const raidKey=name==='Belroth'?'mountain':name==='Nyxara, the Rift Sovereign'?'rift':null;
+ const raidKey=raidKeyForBoss(name);
  if(raidKey){
   if(state.active?.type==='raid'&&selectedRaidKey()!==raidKey){toast('Stop your current raid before switching');return;}
   if(selectedRaidKey()!==raidKey){state.raidChoice=raidKey;save();}
@@ -7284,24 +7367,24 @@ function openCollectionBoss(name){
 }
 function renderCollectionMain(){
  const log=collectionLog();
- const bosses=[...HUNT_BOSSES,RAID_WAVES.find(w=>w.name==='Belroth'),RIFT_WAVES.find(w=>w.boss)];
+ const bosses=[...HUNT_BOSSES,...Object.values(RAID_DEFINITIONS).map(e=>e.waves.find(w=>w.boss))];
  const cards=bosses.map(b=>{
-  const pet=BOSS_PETS[b.name],items=[...(b.bossGearDrops||[]).map(row=>row[0]),...(b.name==='Belroth'?RAID_CONFIG.chestRewards.map(row=>row[0]):b.name==='Nyxara, the Rift Sovereign'?RIFT_CONFIG.chestRewards.map(row=>row[0]):[]),pet[0]];
+  const pet=BOSS_PETS[b.name],items=[...(b.bossGearDrops||[]).map(row=>row[0]),...(raidKeyForBoss(b.name)?raidCollectionItems(RAID_DEFINITIONS[raidKeyForBoss(b.name)].config):[]),pet[0]];
   const found=items.filter(item=>item===pet[0]?petCount(b.name)>0:(log[b.name]?.[item]||0)>0).length;
   const petUnlocked=petCount(b.name)>0;
   const summoned=activePetBoss()===b.name;
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${esc(b.name)}</strong><span class="recipe-badge">${found}/${items.length}</span></div>
    <div class="small muted">Combat Lv ${b.level} · ${fmt(state.stats.kills[b.name]||0)} kills</div>
-   <button type="button" class="collection-boss-link" data-collection-boss="${esc(b.name)}">${b.name==='Belroth'||b.name==='Nyxara, the Rift Sovereign'?'🏰 Open raid':'⚔️ Go to boss'} →</button>
+   <button type="button" class="collection-boss-link" data-collection-boss="${esc(b.name)}">${raidKeyForBoss(b.name)?'🏰 Open raid':'⚔️ Go to boss'} →</button>
    <div class="collection-pet ${petUnlocked?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(b.name)} <span class="muted">(1 in ${fmt(Math.round(1/pet[1]))})</span>
    <div class="pet-effect">✨ ${esc(petEffectText(b.name))} · +5% per copy · While summoned</div>
    ${petUnlocked?`<button type="button" data-pet-summon="${esc(b.name)}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div>
    <div class="collection-items">${items.filter(x=>x!==pet[0]).map(item=>`<div class="collection-item ${log[b.name]?.[item]?'owned':''}"><span>${log[b.name]?.[item]?'✓':'◇'} ${esc(item)}</span><strong>${fmt(log[b.name]?.[item]||0)}</strong></div>`).join('')}</div>
   </article>`;
  }).join('');
- const raidLogCards=[{key:'mountain',name:'⛰️ Deep Mountain Expedition',boss:'Belroth',config:RAID_CONFIG,raid:state.raid},{key:'rift',name:'🌑 Rift Citadel',boss:'Nyxara, the Rift Sovereign',config:RIFT_CONFIG,raid:state.riftRaid}].map(entry=>{
+ const raidLogCards=Object.entries(RAID_DEFINITIONS).map(([key,e])=>({key,name:e.icon+' '+e.config.name,boss:e.boss,config:e.config,raid:raidState(key)})).map(entry=>{
   const pet=BOSS_PETS[entry.boss];
-  const unique=entry.config.chestRewards.map(r=>r[0]);
+  const unique=raidCollectionItems(entry.config);
   const found=unique.filter(item=>(log[entry.boss]?.[item]||0)>0).length;
   const owned=petCount(entry.boss)>0;
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${esc(entry.name)}</strong><span class="recipe-badge">${found+(owned?1:0)}/${unique.length+1} collected</span></div>
@@ -8052,10 +8135,10 @@ function devRefresh(message){
 }
 function buildDevOptions(){
  el('devSkill').innerHTML=Object.keys(SKILLS).map(k=>`<option value="${esc(k)}">${esc(label(k))}</option>`).join('');
- const all=new Set([...Object.keys(ITEM_META),...Object.keys(EQUIPMENT),...Object.keys(POTIONS),...Object.keys(FOOD),...SHOP_ITEMS.map(x=>x.name),'Coins',RAID_CONFIG.chest,RIFT_CONFIG.chest]);
+ const all=new Set([...Object.keys(ITEM_META),...Object.keys(EQUIPMENT),...Object.keys(POTIONS),...Object.keys(FOOD),...SHOP_ITEMS.map(x=>x.name),'Coins',...Object.values(RAID_DEFINITIONS).map(e=>e.config.chest)]);
  el('devItemList').innerHTML=[...all].sort().map(x=>`<option value="${esc(x)}"></option>`).join('');
  el('devMonster').innerHTML=MONSTERS.map((m,i)=>({m,i})).sort((a,b)=>a.m.level-b.m.level||a.m.name.localeCompare(b.m.name,'en')).map(({m,i})=>`<option value="${i}">Lv ${m.level} · ${esc(m.name)}</option>`).join('');
- el('devWave').innerHTML=[...RAID_WAVES.map((m,i)=>`<option value="mountain:${i}">Mountain ${i+1}. ${esc(m.name)}</option>`),...RIFT_WAVES.map((m,i)=>`<option value="rift:${i}">Rift ${i+1}. ${esc(m.name)}</option>`)].join('');
+ el('devWave').innerHTML=Object.entries(RAID_DEFINITIONS).flatMap(([key,e])=>e.waves.map((m,i)=>`<option value="${key}:${i}">${e.short} ${i+1}. ${esc(m.name)}</option>`)).join('');
 }
 function devPositiveNumber(id,max){
  const n=Number(el(id).value);
@@ -8085,7 +8168,7 @@ function handleDevAction(action){
  if(action==='give-item'||action==='give-coins'){
   const name=action==='give-coins'?'Coins':el('devItem').value.trim();
   const qty=devPositiveNumber('devQuantity',1000000000);
-  if(!qty||!Object.hasOwn(ITEM_META,name)&&name!=='Coins'&&name!==RAID_CONFIG.chest&&name!==RIFT_CONFIG.chest)return devStatus('Select a known item and valid quantity.');
+  if(!qty||!Object.hasOwn(ITEM_META,name)&&name!=='Coins'&&!isRaidChest(name))return devStatus('Select a known item and valid quantity.');
   if(!add(name,qty))return devStatus('Bank full. Free a stack first.');
   return devRefresh(fmt(qty)+' × '+name+' added to DEV.');
  }
@@ -8105,14 +8188,14 @@ function handleDevAction(action){
  }
  if(action==='raid'){
    const [raidKey,waveValue]=el('devWave').value.split(':');
-   const waves=raidKey==='rift'?RIFT_WAVES:RAID_WAVES;
+   const waves=RAID_DEFINITIONS[normalizedRaidKey(raidKey)].waves;
    const idx=Number(waveValue);
    if(!Number.isInteger(idx)||!waves[idx])return;
-   state.raidChoice=raidKey==='rift'?'rift':'mountain';
-   (raidKey==='rift'?state.riftRaid:state.raid).wave=idx;
+   state.raidChoice=normalizedRaidKey(raidKey);
+    raidState().wave=idx;
    state.monsterHp=waves[idx].hp;
   state.active={type:'raid'};state.progress=0;ui.view='raid';
-   return devRefresh('Jumped to '+(raidKey==='rift'?'Rift':'Mountain')+' wave '+(idx+1)+' · '+waves[idx].name+'.');
+   return devRefresh('Jumped to '+RAID_DEFINITIONS[state.raidChoice].short+' wave '+(idx+1)+' · '+waves[idx].name+'.');
  }
  if(action==='clone'){
   let original;try{original=JSON.parse(localStorage.getItem(SAVE_KEY)||'null')}catch{}
@@ -8154,7 +8237,7 @@ async function boot(){
 }
 boot();
 // Expose test helpers for regression checks.
-window.IdleRPGDebug={TOWN_BUILDINGS,ARCH_DIGS,townStock,townCost,townRank,townBonus,upgradeTown,claimTown,donateRelic,ascensionPoints,ascensionThreshold,ascensionBonuses,buyAscension,buyAltar,altarCost,ASCENSION_PERKS,ASCENSION_ALTAR,maxHp,actionDurationMs,foodHeal,potionDuration,ascensionRecipeCost,tryAutoRepot,usePotion,restore,save,sellPrice,gainXp,catchUpOffline,enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
+window.IdleRPGDebug={SANCTUM_SUPPLY_REWARDS,SANCTUM_ORE_TYPES,RAID_VALUABLES,SANCTUM_VALUABLE_REWARDS,RAID_DEFINITIONS,SANCTUM_CONFIG,SANCTUM_WAVES,raidRequirements,selectRaid,claimPendingRaidChests,eat,awardPet,TOWN_BUILDINGS,ARCH_DIGS,townStock,townCost,townRank,townBonus,upgradeTown,claimTown,donateRelic,ascensionPoints,ascensionThreshold,ascensionBonuses,buyAscension,buyAltar,altarCost,ASCENSION_PERKS,ASCENSION_ALTAR,maxHp,actionDurationMs,foodHeal,potionDuration,ascensionRecipeCost,tryAutoRepot,usePotion,restore,save,sellPrice,gainXp,catchUpOffline,enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
 
 </script>
 <script id="overnia-pwa-registration">
