@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.16.4">
+<meta name="overnia-build-version" content="2026.12.16.6">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -2530,7 +2530,8 @@ const RANGED_AMMO={
  'Mithril Arrows':{level:40,accuracy:9,power:7},
  'Gallium Arrows':{level:55,accuracy:14,power:11},
  'Oxedo Arrows':{level:70,accuracy:21,power:17},
- 'Dragonite Arrows':{level:85,accuracy:31,power:26}
+ 'Dragonite Arrows':{level:85,accuracy:31,power:26},
+ 'Obsidian Arrows':{level:85,accuracy:45,power:40}
 };
 const RANGED_ARMOUR=[
  ['Ranger Hood',15,55,{'Leather':2,'Linen':1},'head',7,2],
@@ -3120,13 +3121,12 @@ const SANCTUM_VALUABLE_REWARDS=Object.entries(RAID_VALUABLES).map(([item,v])=>[i
 SANCTUM_VALUABLE_REWARDS.push([null,1000-SANCTUM_VALUABLE_REWARDS.reduce((sum,row)=>sum+row[1],0),0]);
 const isRaidValuable=item=>Object.hasOwn(RAID_VALUABLES,item);
 // One supply reward per Obsidian cache, independent of unique and crystal rolls.
-const SANCTUM_ORE_TYPES=SKILLS.mining.actions.map(a=>a.output).filter(item=>item==='Coal'||item.endsWith(' Ore'));
 const SANCTUM_SUPPLY_REWARDS=[
  ['Celestial Feast',20,250,500],
  ['Dragonite Bar',20,250,500],
  ['Cooked Shark',20,1000,2000],
  ['Extreme Battle Potion',20,10,20],
- ['Random Ore',20,1000,2000]
+ ['Obsidian Arrows',20,1000,7777]
 ];
 const SANCTUM_CONFIG={name:'The Obsidian Sanctum',unlockCombatLevel:120,chest:'Obsidian Sovereign Cache',coins:500000,shards:0,
  supplyRewards:SANCTUM_SUPPLY_REWARDS,
@@ -3141,7 +3141,7 @@ const SANCTUM_WAVES=[
  {name:'Voidblade Sentinel',level:148,hp:42000,def:245,atk:250,maxHit:1350,weakness:'melee'},
  {name:'Astral Devourer',level:151,hp:50000,def:260,atk:260,maxHit:1400,weakness:'ranged'},
  {name:'Valthor’s Herald',level:155,hp:65000,def:275,atk:275,maxHit:1475,weakness:'magic'},
- {name:SANCTUM_BOSS,level:160,hp:100000,def:300,atk:295,maxHit:1550,weakness:'ranged',boss:true}
+ {name:SANCTUM_BOSS,level:160,hp:100000,def:300,atk:295,maxHit:1550,weakness:'melee',boss:true}
 ];
 const RAID_DEFINITIONS={
  mountain:{config:RAID_CONFIG,waves:RAID_WAVES,stateKey:'raid',icon:'⛰️',short:'Deep Mountain',boss:'Belroth'},
@@ -3295,8 +3295,7 @@ function openRaidChest(chestName,mode='one'){
    rewards[item]=(rewards[item]||0)+min+Math.floor(Math.random()*(max-min+1));
   }
   if(config.supplyRewards){
-   const [name,weight,min,max]=weightedPick(config.supplyRewards);
-   const item=name==='Random Ore'?SANCTUM_ORE_TYPES[Math.floor(Math.random()*SANCTUM_ORE_TYPES.length)]:name;
+   const [item,weight,min,max]=weightedPick(config.supplyRewards);
    rewards[item]=(rewards[item]||0)+min+Math.floor(Math.random()*(max-min+1));
   }
   if(config.valuableRewards){
@@ -4032,16 +4031,16 @@ const OVERNIA_UNIVERSAL_NAMES=new Set(["Clay","Copper Ore","Tin Ore","Limestone"
 const OVERNIA_METAL_COLORS={Copper:'#b76a43',Tin:'#a7b1bc',Bronze:'#bd7244',Iron:'#777e88',Steel:'#a1aab4',Silver:'#d2e0ed',Gold:'#e3b044',Mithril:'#478ed5',Gallium:'#45976c',Oxedo:'#9252c6',Dragonite:'#c44848'};
 const OVERNIA_ICON_CACHE=new Map();
 function overniaUniversalIcon(item){
- if(!OVERNIA_UNIVERSAL_NAMES.has(item))return '';
+ if(!OVERNIA_UNIVERSAL_NAMES.has(item)&&item!=='Obsidian Arrows')return '';
  if(OVERNIA_ICON_CACHE.has(item))return OVERNIA_ICON_CACHE.get(item);
  const n=item.toLowerCase();let seed=0;for(let i=0;i<item.length;i++)seed=(seed*31+item.charCodeAt(i))>>>0;
- let metal='#b4a48c';for(const [tier,color] of Object.entries(OVERNIA_METAL_COLORS))if(n.includes(tier.toLowerCase())){metal=color;break;}
+ let metal=item==='Obsidian Arrows'?'#9c68ee':'#b4a48c';for(const [tier,color] of Object.entries(OVERNIA_METAL_COLORS))if(n.includes(tier.toLowerCase())){metal=color;break;}
  const shade='#26303a',shine='#fff2cf';let art='',accent=metal;
  const stroke=`stroke="${shade}" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"`;
  const crystal=(color=metal)=>`<path d="M26 7 44 23 37 49 15 52 8 30Z" fill="${color}" ${stroke}/><path d="M26 7 25 33 8 30Z" fill="#fff" opacity=".27"/><path d="M25 33 44 23 37 49 15 52Z" fill="#111827" opacity=".18"/>`;
  const fish=(color)=>`<path d="M9 31Q26 11 49 31Q28 52 9 31Z" fill="${color}" ${stroke}/><path d="M47 31 59 18 58 44Z" fill="${color}" ${stroke}/><path d="M25 19 33 9 37 20M26 42 33 52 37 42" fill="${color}" ${stroke}/><circle cx="17" cy="28" r="2.7" fill="#111827"/><path d="M11 36Q16 38 20 36" fill="none" stroke="#e6f1f3" stroke-width="1.5"/>`;
  const wood=`<path d="M10 39 33 12 48 25 26 52Z" fill="#865638" ${stroke}/><ellipse cx="40" cy="19" rx="11" ry="8" transform="rotate(40 40 19)" fill="#d8aa71" ${stroke}/><ellipse cx="40" cy="19" rx="6" ry="4" transform="rotate(40 40 19)" fill="none" stroke="#8e603e" stroke-width="1.7"/><path d="M13 35 26 47M18 29 32 41" stroke="#d7a578" stroke-width="2" opacity=".55"/>`;
- if(/(ore|coal|clay|limestone|obsidian|stone|rock)/.test(n))art=crystal();
+ if(/(ore|coal|clay|limestone|obsidian|stone|rock)/.test(n)&&!n.includes('arrows'))art=crystal();
  else if(/(bar|ingot)/.test(n))art=`<path d="M8 24 40 17 54 31 44 45 13 49 5 36Z" fill="${metal}" ${stroke}/><path d="M8 24 40 17 54 31 17 39Z" fill="#fff" opacity=".24"/><path d="M17 39 54 31 44 45 13 49Z" fill="#111" opacity=".2"/>`;
  else if(/(logs|log|shaft|wood)/.test(n))art=wood;
  else if(/(arrows|arrowheads|arrowhead)/.test(n)){
@@ -4083,6 +4082,7 @@ function overniaRpgAssetIcon(item){
 }
 
 function itemIcon(item){
+ if(item==='Obsidian Arrows')return overniaUniversalIcon(item);
  if(isRaidValuable(item))return RAID_VALUABLES[item].icon;
  if(item==='Relic Fragment')return '🏺';if(Object.hasOwn(ARCH_RELICS,item))return ARCH_RELICS[item][6];
  const rpgArt=overniaRpgAssetIcon(item);if(rpgArt)return rpgArt;
@@ -4226,7 +4226,7 @@ function baseSellPrice(item){
  if(isRaidValuable(item))return RAID_VALUABLES[item].value;
  if(['Sovereign Visor','Sovereign Carapace','Sovereign Greaves'].includes(item))return 3000000;
  if(['Obsidian Gauntlets','Eternal Aegis',"Void Emperor's Cape"].includes(item))return 5000000;
- if(item==='Celestial Feast')return 500;
+ if(item==='Celestial Feast'||item==='Obsidian Arrows')return 500;
  if(Object.prototype.hasOwnProperty.call(ENCHANTED_SELL_FLOORS,item))return ENCHANTED_SELL_FLOORS[item];
  if(Object.prototype.hasOwnProperty.call(JEWELLERY_SELL_FLOORS,item))return JEWELLERY_SELL_FLOORS[item];
  const shop=SHOP_ITEMS.find(x=>x.name===item);
@@ -4242,6 +4242,7 @@ function baseSellPrice(item){
  return Math.round(15*multiplier);
 }
 function itemTier(item){
+ if(item==='Obsidian Arrows')return 'tier-epic';
  if(isRaidValuable(item))return RAID_VALUABLES[item].value>=10000000?'tier-epic':RAID_VALUABLES[item].value>=1000000?'tier-rare':'tier-high';
  if(['Obsidian Gauntlets','Eternal Aegis',"Void Emperor's Cape",'Celestial Feast',SANCTUM_CONFIG.chest].includes(item))return 'tier-epic';
  if(/Ashen Warlord|Stormwing|Astral (Crown|Vestments|Legwraps)/.test(item))return 'tier-epic';
@@ -4293,7 +4294,7 @@ for(const action of SKILLS.enchanting.actions){
  if(!action.soulSalvage) action.xp*=2;
 }
 for(const monster of MONSTERS){for(const item of Object.keys(monster.loot))ITEM_META[item]??={category:itemCategory(item)};if(monster.unique)ITEM_META[monster.unique.item]??={category:itemCategory(monster.unique.item)};if(monster.componentDrop){for(const item of [monster.componentDrop.item,monster.componentDrop.extraItem].filter(Boolean))ITEM_META[item]??={category:itemCategory(item)}}for(const key of ['trashTable','seedTable','gemTable'])for(const row of monster[key]||[])ITEM_META[row[0]]??={category:itemCategory(row[0])}}
-for(const item of [...Object.keys(EQUIPMENT),...Object.keys(FOOD),...Object.keys(POTIONS),...Object.keys(FIRE_FUEL),...SHOP_ITEMS.map(x=>x.name),'Coins',...TREASURE_TABLE.map(x=>x[0]),...SOUL_GEMS.map(x=>x.name),'Soul Shard',...Object.values(RAID_DEFINITIONS).map(e=>e.config.chest),...Object.keys(RAID_VALUABLES)])ITEM_META[item]??={category:itemCategory(item)};
+for(const item of [...Object.keys(EQUIPMENT),...Object.keys(RANGED_AMMO),...Object.keys(FOOD),...Object.keys(POTIONS),...Object.keys(FIRE_FUEL),...SHOP_ITEMS.map(x=>x.name),'Coins',...TREASURE_TABLE.map(x=>x[0]),...SOUL_GEMS.map(x=>x.name),'Soul Shard',...Object.values(RAID_DEFINITIONS).map(e=>e.config.chest),...Object.keys(RAID_VALUABLES)])ITEM_META[item]??={category:itemCategory(item)};
 function itemVisualClass(item){
  const classes=[];
  const m=Object.keys(MATERIAL_MARKS).find(k=>item.includes(k));
@@ -6462,7 +6463,7 @@ function raidPanelHtml(){
  <div class="raid-tip">🗡️ Melee · 🏹 Ranged · 🪄 Magic — use the correct style, change weapons in Equipment, and restock food between waves. Belroth has no additional level or equipment requirements; strong gear is recommended. Nyxara requires a Deep Mountain clear, but has NO equipment requirement. ${sanctum?'Obsidian Sanctum requires 10 Rift Citadel clears. Valthor has 100,000 HP and hits up to 1,550 before armour. Strong defences, Auto Eat at 70% and matching weakness loadouts are recommended.':'Nyxara hits up to 1,600 raw damage before armour. Auto Eat remains enabled, but its threshold can leave you vulnerable to a lethal hit; manual eating and careful timing are essential.'}</div>
  <details class="raid-guide"><summary>🗺️ All ${waves.length} raid waves and weaknesses</summary><div class="raid-guide-list">${waves.map((m,i)=>`<div class="${i===raid.wave?'active':''}"><span>${i+1}. ${esc(m.name)}</span><b>${weaknessLabel(m.weakness)}</b><button data-inspect-raid="${i}" type="button">Inspect</button></div>`).join('')}</div></details>
  <div class="raid-loot"><strong>🎁 ${config.chest}</strong><p>${sanctum?'Each cache guarantees 500,000 GP and one of five equally likely supply rewards. 5% chance per unique gear piece; 10% Prismatic Soul Gem. Separate sell-only crystal roll (100,000–100,000,000 GP). Vexaris: 1 in 1,500 boss kills.':rift?'Nyxara awards a cache with a chance at the Sovereign hybrid set (10% per piece), rare herbs and Prismatic Soul Gems. Full set boosts melee, ranged and magic.':'The final boss awards a chest with Coins, Soul Shards, rare weapons and jewellery cores.'}</p>
-  ${sanctum?`<div class="collection-items"><strong>Supplies · 1 reward per chest</strong>${config.supplyRewards.map(([name,weight,min,max])=>`<div class="collection-item" ${name==='Random Ore'?'':`data-item-preview="${esc(name)}"`}><span>${name==='Random Ore'?'⛏️':itemIcon(name)} ${esc(name)} · ×${fmt(min)}–${fmt(max)}</span><strong>1/5</strong></div>`).join('')}<small>Random Ore: one randomly selected ore type, including Coal.</small></div>` : ''}
+  ${sanctum?`<div class="collection-items"><strong>Supplies · 1 reward per chest</strong>${config.supplyRewards.map(([name,weight,min,max])=>`<div class="collection-item" data-item-preview="${esc(name)}"><span>${itemIcon(name)} ${esc(name)} · ×${fmt(min)}–${fmt(max)}</span><strong>1/5</strong></div>`).join('')}<small>Obsidian Arrows: raid-exclusive, Ranged 85 · +45 accuracy, +40 power.</small></div>` : ''}
   ${sanctum?`<div class="collection-items"><strong>Unique loot &amp; valuables</strong>${raidCollectionItems(config).map(name=>`<div class="collection-item" data-item-preview="${esc(name)}"><span>${itemIcon(name)} ${esc(name)}${isRaidValuable(name)?' · '+fmt(RAID_VALUABLES[name].value)+' GP':''}</span><strong>${raidRewardRate(config,name)}</strong></div>`).join('')}</div>` : ''}
   <div class="raid-chest-row"><span>🎁 Chests owned: <b>${fmt(count(config.chest))}</b></span>
  <button data-open-raid-chest="${esc(config.chest)}" data-chest-mode="one" ${count(config.chest)>0?'':'disabled'}>Open 1</button><button data-open-raid-chest="${esc(config.chest)}" data-chest-mode="all" ${count(config.chest)>0?'':'disabled'}>Open All</button>
@@ -6486,7 +6487,7 @@ function inspectMonster(index,raid=false){
  const treasurePct=pct(treasureChance());
  let drops=[];
  if(raid){
-  const config=selectedRaidConfig();drops=m.boss?[monsterLootRow(config.chest,'Guaranteed on '+m.name+' defeat',true),...(config.guaranteed||[]).map(([item,min,max])=>monsterLootRow(item,'Guaranteed in chest · ×'+min+'–'+max)),...(config.supplyRewards||[]).map(([name,weight,min,max])=>name==='Random Ore'?`<div class="monster-loot-row"><span>⛏️</span><div><b>Random Ore</b><small>1/5 per chest · ×${fmt(min)}–${fmt(max)} · one random ore type (Coal included)</small></div></div>`:monsterLootRow(name,'1/5 per chest · ×'+fmt(min)+'–'+fmt(max))),...raidCollectionItems(config).map(item=>monsterLootRow(item,raidRewardRate(config,item)+' per chest'+(isRaidValuable(item)?' · Sell-only · '+fmt(RAID_VALUABLES[item].value)+' GP base value':''),true)),monsterLootRow(BOSS_PETS[m.name][0],'Pet · 1 in '+fmt(Math.round(1/BOSS_PETS[m.name][1])),true)]:[];
+  const config=selectedRaidConfig();drops=m.boss?[monsterLootRow(config.chest,'Guaranteed on '+m.name+' defeat',true),...(config.guaranteed||[]).map(([item,min,max])=>monsterLootRow(item,'Guaranteed in chest · ×'+min+'–'+max)),...(config.supplyRewards||[]).map(([name,weight,min,max])=>monsterLootRow(name,'1/5 per chest · ×'+fmt(min)+'–'+fmt(max))),...raidCollectionItems(config).map(item=>monsterLootRow(item,raidRewardRate(config,item)+' per chest'+(isRaidValuable(item)?' · Sell-only · '+fmt(RAID_VALUABLES[item].value)+' GP base value':''),true)),monsterLootRow(BOSS_PETS[m.name][0],'Pet · 1 in '+fmt(Math.round(1/BOSS_PETS[m.name][1])),true)]:[];
  }else{
   for(const [name,qty] of Object.entries(m.loot||{}))drops.push(monsterLootRow(name,name==='Coins'?'Guaranteed · amount varies':`65% per kill · up to ×${qty}`));
   for(const type of ['trash','seed','gem'])if(m[type+'Table']?.length){
@@ -6982,7 +6983,7 @@ function itemTooltipHtml(item){
  const oldGear=state.equipment;
  const previewGear=info?{...oldGear,[info.slot]:item}:oldGear;
  const previewAmmo=ammo?item:state.rangedAmmo;
- const req=info?gearRequirement(item):null;
+ const req=info?gearRequirement(item):ammo?{skill:'ranged',level:ammo.level}:null;
  const rows=[];
  if(info){
   const properties=[['attack','Melee accuracy'],['strength','Melee strength'],['defence','Defence'],['block','Block'],['rangedAccuracy','Ranged accuracy'],['rangedPower','Ranged strength'],['magicAccuracy','Magic accuracy'],['magicPower','Magic strength'],['attackPct','Melee accuracy'],['strengthPct','Melee damage'],['defencePct','Defence'],['rangedPct','Ranged damage & accuracy'],['magicPct','Magic damage & accuracy']];
@@ -7010,7 +7011,7 @@ function itemTooltipHtml(item){
   return `<div class="tooltip-set"><b>${esc(set.name)} set · ${projected}/3 ${projected>current?`(+${projected-current})`:''}</b><small>2 pieces: ${esc(describeSetBonus(set.two))}</small><small>3 pieces: ${esc(describeSetBonus(set.three))}</small></div>`;
  }).join(''):'';
  const actualStats=rows.length?`<div class="tooltip-stats">${rows.join('')}</div>`:'';
- const effect=info?null:isRaidValuable(item)?'Sell-only Sanctum treasure · '+fmt(sellPrice(item))+' GP sell value (base '+fmt(RAID_VALUABLES[item].value)+' GP)':POTIONS[item]?.description|| (FOOD[item]?`Restores ${fmt(foodHeal(item))} HP`:null);
+ const effect=info?null:item==='Obsidian Arrows'?'Raid-exclusive ammunition from the Obsidian Sovereign Cache.':isRaidValuable(item)?'Sell-only Sanctum treasure · '+fmt(sellPrice(item))+' GP sell value (base '+fmt(RAID_VALUABLES[item].value)+' GP)':POTIONS[item]?.description|| (FOOD[item]?`Restores ${fmt(foodHeal(item))} HP`:null);
  return `<div class="tooltip-head">${itemArt(item,true)}<div><strong>${esc(item)}</strong><small>${esc(category)}${req?.skill?` · ${esc(label(req.skill))} Lv ${req.level}`:''}</small></div></div>
  <div class="tooltip-owned">${oldGear[info?.slot]===item?'✓ Equipped · ':''}Owned: ${fmt(owned)}</div>
  ${actualStats}${maxRows?`<div class="tooltip-max">${maxRows}</div>`:''}${sets}${effect?`<p>${esc(effect)}</p>`:''}
@@ -7086,7 +7087,7 @@ function renderBankDetail(scope){
   return;
  }
  const equipment=EQUIPMENT[item],potion=POTIONS[item],food=FOOD[item],fuel=FIRE_FUEL[item];
- const detail=isRaidValuable(item)?'Sell-only Sanctum treasure. Not used in any recipe or salvaging.':isRaidChest(item)?(item===SANCTUM_CONFIG.chest?'Raid reward chest. Guaranteed 500,000 GP and one of five supply drops (Celestial Feast, Dragonite Bars, Cooked Sharks, Extreme Battle Potions or a random ore type); chance of unique gear and a separate sell-only crystal roll. Cannot be traded.':'Raid reward chest. Open to receive raid loot, Coins and Soul Shards. Cannot be traded.') : NONTRADEABLE_ITEMS.has(item)?'Soulbound. Cannot be bought, sold or traded. Used to power Enchanting recipes.':equipment?gearDescription(equipment):potion?potion.description:food?`Restores ${food} HP`:fuel?`Burns for ${timeFmt(fuel)} in your Cooking fire`:`Stackable ${itemCategory(item).toLowerCase()} item`;
+ const detail=RANGED_AMMO[item]?('Requires Ranged '+RANGED_AMMO[item].level+' · +'+RANGED_AMMO[item].accuracy+' Ranged accuracy · +'+RANGED_AMMO[item].power+' Ranged power'+(item==='Obsidian Arrows'?' · Raid-exclusive ammunition.':'')):isRaidValuable(item)?'Sell-only Sanctum treasure. Not used in any recipe or salvaging.':isRaidChest(item)?(item===SANCTUM_CONFIG.chest?'Raid reward chest. Guaranteed 500,000 GP and one of five supply drops (Celestial Feast, Dragonite Bars, Cooked Sharks, Extreme Battle Potions or Obsidian Arrows); chance of unique gear and a separate sell-only crystal roll. Cannot be traded.':'Raid reward chest. Open to receive raid loot, Coins and Soul Shards. Cannot be traded.') : NONTRADEABLE_ITEMS.has(item)?'Soulbound. Cannot be bought, sold or traded. Used to power Enchanting recipes.':equipment?gearDescription(equipment):potion?potion.description:food?`Restores ${food} HP`:fuel?`Burns for ${timeFmt(fuel)} in your Cooking fire`:`Stackable ${itemCategory(item).toLowerCase()} item`;
  const content=`<div class="selected-item">${itemArt(item,true)}<h4>${esc(item)} ×${fmt(count(item))}</h4><p>${esc(detail)}</p><p class="gold">${isTradeable(item)?`Sell value: ${fmt(sellPrice(item))} Coins each`:"🔒 SOULBOUND · Untradeable"}</p><div class="controls">
  ${isRaidChest(item)?`<button data-open-raid-chest="${esc(item)}" data-chest-mode="one">🎁 Open 1</button><button data-open-raid-chest="${esc(item)}" data-chest-mode="all">🎁 Open All</button>`:''}
  ${equipment?`<button data-equip="${esc(item)}">Equip</button>`:''}
@@ -8237,7 +8238,7 @@ async function boot(){
 }
 boot();
 // Expose test helpers for regression checks.
-window.IdleRPGDebug={SANCTUM_SUPPLY_REWARDS,SANCTUM_ORE_TYPES,RAID_VALUABLES,SANCTUM_VALUABLE_REWARDS,RAID_DEFINITIONS,SANCTUM_CONFIG,SANCTUM_WAVES,raidRequirements,selectRaid,claimPendingRaidChests,eat,awardPet,TOWN_BUILDINGS,ARCH_DIGS,townStock,townCost,townRank,townBonus,upgradeTown,claimTown,donateRelic,ascensionPoints,ascensionThreshold,ascensionBonuses,buyAscension,buyAltar,altarCost,ASCENSION_PERKS,ASCENSION_ALTAR,maxHp,actionDurationMs,foodHeal,potionDuration,ascensionRecipeCost,tryAutoRepot,usePotion,restore,save,sellPrice,gainXp,catchUpOffline,enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
+window.IdleRPGDebug={SANCTUM_SUPPLY_REWARDS,RANGED_AMMO,RAID_VALUABLES,SANCTUM_VALUABLE_REWARDS,RAID_DEFINITIONS,SANCTUM_CONFIG,SANCTUM_WAVES,raidRequirements,selectRaid,claimPendingRaidChests,eat,awardPet,TOWN_BUILDINGS,ARCH_DIGS,townStock,townCost,townRank,townBonus,upgradeTown,claimTown,donateRelic,ascensionPoints,ascensionThreshold,ascensionBonuses,buyAscension,buyAltar,altarCost,ASCENSION_PERKS,ASCENSION_ALTAR,maxHp,actionDurationMs,foodHeal,potionDuration,ascensionRecipeCost,tryAutoRepot,usePotion,restore,save,sellPrice,gainXp,catchUpOffline,enemyReferenceMaxHit,enemyDamageIdentity,combatXpMultiplier,OVERNIA_PLACES,OVERNIA_WORLD_QUESTS,OVERNIA_HIRELINGS,OVERNIA_REGION_LORE,OVERNIA_RECRUITMENT_QUESTS,hireOverniaHelper,worldQuestReady,worldQuestProgress,travelToOvernia,acceptWorldQuest,claimWorldQuest,processHireling,equippedCombatStyle,combatXpTargets,toggleCombatXpSkill,normalizeCombatTraining,combatPreview,itemTooltipHtml,showItemTooltip,hideItemTooltip,GEAR_SETS,MONSTERS,BOSS_ARMOUR,activeSetBonuses,inspectMonster,closeMonsterInspect,gearMods,applyMonsterLoot,activeOverniaHires,getState:()=>state,levelFromXp,xpForLevel,combatLevel,bankUsed,fireRemaining,treasureChance,add,lightFire,buy,sell,equip,complete,stop,navigate,rollSoulGem,soulGemChance,rollMonsterGroup,isTradeable,raidState,startRaidWave,finishRaidWave,openRaidChest,belrothEntryRequirement,combatType,currentEnemy,RAID_WAVES,RAID_CONFIG,renderRaidMain};
 
 </script>
 <script id="overnia-pwa-registration">
