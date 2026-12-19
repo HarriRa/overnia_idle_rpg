@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.19.4">
+<meta name="overnia-build-version" content="2026.12.19.5">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -2014,7 +2014,7 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 </style>
 <style>
 /* The game uses one touch-first workspace at every screen width. */
-html{--adventure-nav-height:calc(63px + env(safe-area-inset-bottom));scroll-padding-bottom:var(--adventure-nav-height)}
+html{--adventure-nav-height:calc(47px + max(3px,env(safe-area-inset-bottom,0px)));scroll-padding-bottom:var(--adventure-nav-height)}
 body{width:min(100%,600px);margin:0 auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) var(--adventure-nav-height) env(safe-area-inset-left)}
 body.mobile-menu-home{padding:env(safe-area-inset-top) env(safe-area-inset-right) var(--adventure-nav-height) env(safe-area-inset-left)!important}
 body>header,.panel.left,#quickNav,#focusToolbar,#focusDock,#focusScrim,
@@ -2165,10 +2165,12 @@ body.mobile-equipment #gameViewportScroll>.layout>.panel.right{
 }
 #mobileAdventureNav{
  position:relative!important;inset:auto!important;flex:0 0 auto;align-self:stretch;width:100%;margin:0;
- padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));z-index:60;
+ padding:2px 6px max(3px,env(safe-area-inset-bottom,0px));gap:4px;z-index:60;
 }
-/* The scrolling area ends above the footer so the last controls stay accessible. */
-#mobileAdventureNav button{min-height:50px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+/* Compact 44px tap targets with only the required home-indicator safe area. */
+#mobileAdventureNav button{min-height:44px;height:44px;max-height:44px;min-width:0;padding:2px 1px!important;
+ gap:1px;font-size:10px;white-space:normal;overflow-wrap:anywhere;line-height:1.05;border-radius:7px}
+#mobileAdventureNav button span{font-size:14px;line-height:1;flex-shrink:0}
 </style>
 <style id="overnia-current-activity-and-live-hits">
 #activityPanel.has-current-activity{cursor:pointer}
@@ -8450,8 +8452,29 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
  const root=document.documentElement;
  const viewport=window.visualViewport;
  function syncViewport(){
-  // Pinch zoom should zoom the page, not resize its logical layout.
-  const height=viewport&&Math.abs(viewport.scale-1)<0.02?viewport.height:window.innerHeight;
+  // The translucent iOS status bar can be excluded from visualViewport.height
+  // even though our app shell starts behind it. Use the viewport's bottom edge,
+  // not merely its height, and correct the small standalone safe-area mismatch.
+  const normalZoom=!viewport||Math.abs(viewport.scale-1)<0.02;
+  const inner=Number(window.innerHeight)||0;
+  const client=Number(root.clientHeight)||0;
+  const visual=normalZoom&&viewport?Number(viewport.height)||inner:inner;
+  const offset=normalZoom&&viewport?Math.max(0,Number(viewport.offsetTop)||0):0;
+  let height=visual+offset;
+  const standalone=window.navigator?.standalone===true||window.matchMedia?.('(display-mode: standalone)')?.matches||window.matchMedia?.('(display-mode: fullscreen)')?.matches;
+  if(standalone&&normalZoom){
+   const screenHeight=Number(window.screen?.height)||0;
+   const full=Math.max(inner,client,screenHeight);
+   const active=document.activeElement;
+   const editing=!!(active?.isContentEditable||active?.matches?.('textarea,input:not([type=button]):not([type=checkbox]):not([type=radio]):not([type=range]):not([type=submit])'));
+   const keyboard=full-visual>120&&(editing||full-height>170);
+   if(!keyboard){
+    height=Math.max(height,inner,client);
+    // In a fullscreen PWA a 59px status-bar gap is not browser chrome. Limit
+    // this correction to plausible safe-area differences, never keyboard gaps.
+    if(screenHeight>height&&screenHeight-height<=120)height=screenHeight;
+   }
+  }
   if(Number.isFinite(height)&&height>0)root.style.setProperty('--overnia-viewport-height',Math.round(height)+'px');
  }
  syncViewport();
