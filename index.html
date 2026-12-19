@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.16.7">
+<meta name="overnia-build-version" content="2026.12.19.1">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -2976,7 +2976,7 @@ const OVERNIA_PLACES=[
  {id:'highspire',name:'Highspire Summit',short:'Highspire',icon:'🏔️',kind:'Mountain · Lv 80–120',x:55,y:16,description:'The spine of the mountain rises beyond the clouds. Ancient dragons nest on shattered watchposts above the entrance to Belroth’s depths.',detail:'The wind is thin, the snow never melts, and stone statues guard a pass built for something much taller than humans.',people:'Durn Highmantle · dwarven pathfinder; Sister Vey · keeper of the peak'},
  {id:'starfall',name:'Starfall Observatory',short:'Starfall',icon:'🌌',kind:'Ruins · Lv 70–105',x:82,y:25,description:'An abandoned observatory glitters with blue crystals. Its night sky appears wrong, as if its builders once watched a different world.',detail:'Seven broken lenses ring the central platform. Some nights, a faint voice counts the stars that have disappeared.',people:'Lys Arden · wandering astronomer; The Watcher · unknown'}
 ];
-OVERNIA_PLACES.push({id:'veilreach',name:'Veilreach Expanse',short:'Veilreach',icon:'🌑',kind:'Riftlands · Lv 105–130',x:94,y:78,description:'A fractured borderland where the world thins and violet lightning splits the black soil. Aetherthorn and void lotus grow around ancient portals.',detail:'The Rift Citadel hangs above the shattered basin, guarded by creatures altered by the breach.',people:'Ilyra Veilkeeper · rift botanist; Kael the Last Sentinel · guardian'});
+OVERNIA_PLACES.push({id:'veilreach',name:'Veilreach Expanse',short:'Veilreach',icon:'🌑',kind:'Riftlands · Lv 105–180',x:94,y:78,description:'A fractured borderland where the world thins and violet lightning splits the black soil. Aetherthorn and void lotus grow around ancient portals.',detail:'The Rift Citadel hangs above the shattered basin, guarded by creatures altered by the breach. Azhurion, the Arcane Tyrant, dwells in the farthest reaches of the rift.',people:'Ilyra Veilkeeper · rift botanist; Kael the Last Sentinel · guardian'});
 // Keep the late-game riftlands within map click bounds, including on narrow screens.
 OVERNIA_PLACES.find(p=>p.id==='veilreach').x=90;
 OVERNIA_PLACES.push({id:'shatteredforge',name:'The Shattered Forge',short:'Shattered Forge',icon:'🔥',kind:'Ancient forge · Lv 95–120',x:66,y:69,
@@ -3005,6 +3005,13 @@ MONSTERS.push({name:'The Forsaken Forgemaster',level:110,hp:2600,def:127,atk:132
  loot:{Coins:580,'Coal':18,'Mithril Ore':5,'Oxedo Ore':3,'Dragonite Ore':2},
  bossGearDrops:[["Forgemaster's Axe",1/350],["Forgemaster's Pickaxe",1/350]],
  gemChance:.18,gemTable:[['Uncut Ruby',55,1,1],['Uncut Diamond',35,1,1],['Uncut Dragonstone',10,1,1]]});
+
+// Endgame solo encounter: fixed HP and raw max hit, deliberately added after the scaling pass.
+const ARCANE_TYRANT={name:'Azhurion, the Arcane Tyrant',level:180,hp:250000,def:330,atk:320,maxHit:3190,
+ weakness:'melee',area:'veilreach',boss:true,bossTier:'late',xpMultiplier:2,
+ loot:{Coins:250000,'Soul Shard':80},bossGearDrops:[['Azhurion Arcane Staff',1/150]]};
+MONSTERS.push(ARCANE_TYRANT);
+HUNT_BOSSES.push(ARCANE_TYRANT);
 
 const combatType=style=>style==='ranged'?'ranged':style==='magic'?'magic':'melee';
 // Combat style is determined only by the equipped weapon. XP allocation never changes damage.
@@ -3086,6 +3093,10 @@ for(const [name,gear] of Object.entries(RAID_GEAR)){
  registerGear(name,gear);
  if(gear.combatType==='magic')MAGIC_STAVES[name]=gear;
 }
+// Drop-only endgame magic weapon. Uses the same Soul Shard spell system as all other staves.
+const ARCANE_TYRANT_STAFF={slot:'weapon',combatType:'magic',requiredSkill:'magic',requiredLevel:99,magicAccuracy:375,magicPower:350,maxCharges:2600};
+registerGear('Azhurion Arcane Staff',ARCANE_TYRANT_STAFF);
+MAGIC_STAVES['Azhurion Arcane Staff']=ARCANE_TYRANT_STAFF;
 // The Rift Citadel is a separate raid with its own checkpoint and chest.
 const RIFT_CONFIG={name:'Rift Citadel',unlockCombatLevel:115,chest:'Rift Sovereign Cache',chestRewards:[
  ['Riftbloom',24,8],['Aetherthorn',20,6],['Void Lotus',18,4],['Prismatic Soul Gem',8,1],
@@ -3819,7 +3830,7 @@ function gemMark(item){
 function monsterIcon(monster){
  const name=typeof monster==='string'?monster:monster.name;
  const icons={
-  'Valthor, the Eternal Devourer':'🐲','Obsidian Gatekeeper':'🗿','Emberbound Spectre':'👻','Dreadwing Harbinger':'🦇','Obsidian Colossus':'🪨','Voidblade Sentinel':'⚔️','Astral Devourer':'🌌','Valthor’s Herald':'🔥',
+  'Azhurion, the Arcane Tyrant':'🔮','Valthor, the Eternal Devourer':'🐲','Obsidian Gatekeeper':'🗿','Emberbound Spectre':'👻','Dreadwing Harbinger':'🦇','Obsidian Colossus':'🪨','Voidblade Sentinel':'⚔️','Astral Devourer':'🌌','Valthor’s Herald':'🔥',
    'Belroth':'👑','Belroth’s Warden':'🛡️','Deep Cave Marauder':'⛏️','Runebound Stoneguard':'🗿','Lurking Gloomstalker':'🦇','Deep Mountain Troll':'🧌',
   'Armoured Cave Sentinel':'🤖','Shadowwing Harpy':'🦅','Ancient Iron Colossus':'🦾','Fallen Expedition Knight':'⚔️','Abyssal Cave Serpent':'🐍','Deepmountain Hexweaver':'🪄',
   'Hillbreaker Giant':'🧌','Broodmother Vesha':'🕷️','Hollow Magister':'🔮','Ashen Warlord':'🔥','Stormwing Matriarch':'🦅','Astral Hierophant':'🌠',
@@ -4082,6 +4093,7 @@ function overniaRpgAssetIcon(item){
 }
 
 function itemIcon(item){
+ if(item==='Azhurion Arcane Staff')return overniaGearIcon(item);
  if(item==='Obsidian Arrows')return overniaUniversalIcon(item);
  if(isRaidValuable(item))return RAID_VALUABLES[item].icon;
  if(item==='Relic Fragment')return '🏺';if(Object.hasOwn(ARCH_RELICS,item))return ARCH_RELICS[item][6];
@@ -4223,6 +4235,7 @@ const SELL_VALUE_MULTIPLIERS={
  Equipment:1.6,Potions:1.8,Loot:2.0,'Rare Drops':1.5
 };
 function baseSellPrice(item){
+ if(item==='Azhurion Arcane Staff')return 5000000;
  if(isRaidValuable(item))return RAID_VALUABLES[item].value;
  if(['Sovereign Visor','Sovereign Carapace','Sovereign Greaves'].includes(item))return 3000000;
  if(['Obsidian Gauntlets','Eternal Aegis',"Void Emperor's Cape"].includes(item))return 5000000;
@@ -4242,6 +4255,7 @@ function baseSellPrice(item){
  return Math.round(15*multiplier);
 }
 function itemTier(item){
+ if(item==='Azhurion Arcane Staff')return 'tier-epic';
  if(item==='Obsidian Arrows')return 'tier-epic';
  if(isRaidValuable(item))return RAID_VALUABLES[item].value>=10000000?'tier-epic':RAID_VALUABLES[item].value>=1000000?'tier-rare':'tier-high';
  if(['Obsidian Gauntlets','Eternal Aegis',"Void Emperor's Cape",'Celestial Feast',SANCTUM_CONFIG.chest].includes(item))return 'tier-epic';
@@ -5297,7 +5311,7 @@ function combatPreview(style,equipment=state.equipment,enemy=null,ammoName=state
  return {baseMax,maxHit:adjusted.reduce((sum,n)=>sum+n,0),accuracy:clamp(accuracy*(matching?1.16:.56),.035,.99),matching,strikeMaxes:adjusted};
 }
 function combatXpMultiplier(enemy,raidFight=false){
- return raidFight?2:Number(enemy?.level||0)>=60?1.5:1;
+ return raidFight?2:(enemy?.xpMultiplier??(Number(enemy?.level||0)>=60?1.5:1));
 }
 function completeCombat(){
  state.hp=Math.min(state.hp,maxHp());
@@ -6496,16 +6510,16 @@ function inspectMonster(index,raid=false){
   }
   if(m.unique)drops.push(monsterLootRow(m.unique.item,`${pct(clamp(m.unique.chance*(1+gearMods().luckBonus),0,.95))} per kill · unique`,true));
   if(m.componentDrop){const d=m.componentDrop;drops.push(monsterLootRow(d.item,`${pct(d.chance)} per kill · special material`,true));if(d.extraItem)drops.push(monsterLootRow(d.extraItem,`${pct(d.extraChance)} per kill · special material`,true))}
-  for(const [name,chance] of m.bossGearDrops||[])drops.push(monsterLootRow(name,`${pct(clamp(chance*(1+gearMods().luckBonus),0,.95))} per kill · boss-exclusive`,true));
+  for(const [name,chance] of m.bossGearDrops||[])drops.push(monsterLootRow(name,`${pct(clamp(chance*(1+gearMods().luckBonus),0,.95))} per kill · boss-exclusive${m===ARCANE_TYRANT?' · base 1/'+Math.round(1/chance):''}`,true));
   if(!drops.length)drops.push('<p class="subdued">No direct loot from this monster.</p>');
  }
  const set=GEAR_SETS.find(s=>s.name===m.gearSet);
  el('monsterInspectTitle').textContent=(m.boss?'👑 ':'🔎 ')+m.name;
- out.innerHTML=`<div class="monster-inspect-header"><span class="monster-inspect-icon">${monsterIcon(m)}</span><div><b>${esc(m.name)} · Level ${m.level}</b><p class="small subdued">${raid?selectedRaidConfig().name+' · Wave '+(index+1):m.boss?(m.bossTier==='early'?'Early-game boss · accessible with level-appropriate gear':'Late-game power boss · expect a long fight'):'Regular monster'}<br>Weak to ${weaknessLabel(m.weakness)}</p></div></div>
- <div class="monster-inspect-metrics">${[['HP',fmt(m.hp)],['Defence',fmt(m.def)],['Attack',fmt(m.atk)],['Max hit',fmt(m.maxHit)],['Counter style',weaknessLabel(m.weakness)],['Kills',fmt(state.stats.kills[m.name]||0)]].map(([k,v])=>`<div><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join('')}</div>
+ out.innerHTML=`<div class="monster-inspect-header"><span class="monster-inspect-icon">${monsterIcon(m)}</span><div><b>${esc(m.name)} · Level ${m.level}</b><p class="small subdued">${raid?selectedRaidConfig().name+' · Wave '+(index+1):m.boss?(m===ARCANE_TYRANT?'Endgame solo boss · extremely dangerous':m.bossTier==='early'?'Early-game boss · accessible with level-appropriate gear':'Late-game power boss · expect a long fight'):'Regular monster'}<br>Weak to ${weaknessLabel(m.weakness)}</p></div></div>
+ <div class="monster-inspect-metrics">${[['HP',fmt(m.hp)],['Defence',fmt(m.def)],['Attack',fmt(m.atk)],['Max hit',fmt(m.maxHit)],['Combat XP','×'+combatXpMultiplier(m,raid)],['Counter style',weaknessLabel(m.weakness)],['Kills',fmt(state.stats.kills[m.name]||0)]].map(([k,v])=>`<div><small>${esc(k)}</small><strong>${esc(v)}</strong></div>`).join('')}</div>
  ${set?`<div class="info-box"><b>🎽 ${esc(set.name)} power set</b><p>Two equipped pieces: ${esc(describeSetBonus(set.two))}.<br>Three equipped pieces: ${esc(describeSetBonus(set.three))} <em>(stacks with two-piece bonus)</em>.</p><small>Exclusive drop-only armour, not available in the shop.</small></div>`:''}
  <h3 class="section-title">🎁 ${raid?'Raid reward':'Drop tables & unique items'}</h3><div class="monster-loot-list">${drops.join('')}</div>
- <p class="monster-inspect-hint">${raid?'Raid enemies have a saved checkpoint. The final boss grants a guaranteed chest.':'All side tables are rolled separately. '+(m.boss?'Each boss armour piece has its own independent roll. ':'')+'Every kill can also grant a Soul Gem ('+pct(soulGemChance('combat'))+'), Soul Shards and treasure gems ('+treasurePct+'). Luck modifies uniques and boss armour drops.'}</p>
+ <p class="monster-inspect-hint">${raid?'Raid enemies have a saved checkpoint. The final boss grants a guaranteed chest.':'All side tables are rolled separately. '+(m.boss?'Each boss gear drop has its own independent roll. ':'')+'Every kill can also grant a Soul Gem ('+pct(soulGemChance('combat'))+'), Soul Shards and treasure gems ('+treasurePct+'). Luck modifies uniques and boss gear drops.'}</p>
  <div class="monster-actions">${raid?`<button data-inspect-close>Close details</button>`:`<button data-inspect-fight="${index}">⚔️ Fight ${esc(m.name)}</button><button data-inspect-close>Close</button>`}</div>`;
  overlay.hidden=false;
 }
@@ -7370,17 +7384,17 @@ function renderCollectionMain(){
  const log=collectionLog();
  const bosses=[...HUNT_BOSSES,...Object.values(RAID_DEFINITIONS).map(e=>e.waves.find(w=>w.boss))];
  const cards=bosses.map(b=>{
-  const pet=BOSS_PETS[b.name],items=[...(b.bossGearDrops||[]).map(row=>row[0]),...(raidKeyForBoss(b.name)?raidCollectionItems(RAID_DEFINITIONS[raidKeyForBoss(b.name)].config):[]),pet[0]];
-  const found=items.filter(item=>item===pet[0]?petCount(b.name)>0:(log[b.name]?.[item]||0)>0).length;
-  const petUnlocked=petCount(b.name)>0;
+  const pet=BOSS_PETS[b.name],items=[...(b.bossGearDrops||[]).map(row=>row[0]),...(raidKeyForBoss(b.name)?raidCollectionItems(RAID_DEFINITIONS[raidKeyForBoss(b.name)].config):[]),...(pet?[pet[0]]:[])];
+  const found=items.filter(item=>item===pet?.[0]?petCount(b.name)>0:(log[b.name]?.[item]||0)>0).length;
+  const petUnlocked=!!pet&&petCount(b.name)>0;
   const summoned=activePetBoss()===b.name;
   return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${esc(b.name)}</strong><span class="recipe-badge">${found}/${items.length}</span></div>
    <div class="small muted">Combat Lv ${b.level} · ${fmt(state.stats.kills[b.name]||0)} kills</div>
    <button type="button" class="collection-boss-link" data-collection-boss="${esc(b.name)}">${raidKeyForBoss(b.name)?'🏰 Open raid':'⚔️ Go to boss'} →</button>
-   <div class="collection-pet ${petUnlocked?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(b.name)} <span class="muted">(1 in ${fmt(Math.round(1/pet[1]))})</span>
+   ${pet?`<div class="collection-pet ${petUnlocked?'owned':''}">${pet[2]} <strong>${esc(pet[0])}</strong> · ${petOwnedText(b.name)} <span class="muted">(1 in ${fmt(Math.round(1/pet[1]))})</span>
    <div class="pet-effect">✨ ${esc(petEffectText(b.name))} · +5% per copy · While summoned</div>
-   ${petUnlocked?`<button type="button" data-pet-summon="${esc(b.name)}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div>
-   <div class="collection-items">${items.filter(x=>x!==pet[0]).map(item=>`<div class="collection-item ${log[b.name]?.[item]?'owned':''}"><span>${log[b.name]?.[item]?'✓':'◇'} ${esc(item)}</span><strong>${fmt(log[b.name]?.[item]||0)}</strong></div>`).join('')}</div>
+   ${petUnlocked?`<button type="button" data-pet-summon="${esc(b.name)}" class="pet-summon ${summoned?'selected':''}">${summoned?'✓ Following · Dismiss':'🐾 Summon companion'}</button>`:''}</div>`:''}
+   <div class="collection-items">${items.filter(x=>x!==pet?.[0]).map(item=>`<div class="collection-item ${log[b.name]?.[item]?'owned':''}"><span>${log[b.name]?.[item]?'✓':'◇'} ${esc(item)}</span><strong>${fmt(log[b.name]?.[item]||0)}</strong></div>`).join('')}</div>
   </article>`;
  }).join('');
  const raidLogCards=Object.entries(RAID_DEFINITIONS).map(([key,e])=>({key,name:e.icon+' '+e.config.name,boss:e.boss,config:e.config,raid:raidState(key)})).map(entry=>{
