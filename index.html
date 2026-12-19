@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.19.3">
+<meta name="overnia-build-version" content="2026.12.19.4">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -2170,6 +2170,24 @@ body.mobile-equipment #gameViewportScroll>.layout>.panel.right{
 /* The scrolling area ends above the footer so the last controls stay accessible. */
 #mobileAdventureNav button{min-height:50px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.15}
 </style>
+<style id="overnia-current-activity-and-live-hits">
+#activityPanel.has-current-activity{cursor:pointer}
+#activityPanel #activityName{font:inherit;font-size:11px;text-align:left;min-height:0;min-width:0;padding:0!important;margin:0;
+ color:#e7ecd9;background:transparent!important;border:0!important;border-radius:4px;box-shadow:none!important;line-height:1.25;display:block;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#activityPanel #activityName:disabled{opacity:1;cursor:default}
+#activityPanel #activityName:focus-visible{outline:2px solid #e6c77a;outline-offset:3px}
+.mobile-action-start.is-running,.focus-start.is-running,.recipe-quick-start.is-running,.mobile-combat-fight.is-running{
+ background:#634537!important;border-color:#c49b81!important;color:#fff0d9!important;
+}
+.mobile-combat-hits{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:9px 0}
+.mobile-combat-hit{min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:3px;
+ padding:8px 4px;background:#172b24;border:1px solid #55745c;border-radius:8px}
+.mobile-combat-hit small{font-size:10px;color:#cad8c3;line-height:1.2}
+.mobile-combat-hit strong{font-size:16px;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mobile-combat-hit.dealt strong{color:#b4e39b}.mobile-combat-hit.taken strong{color:#f5ae90}
+.mobile-combat-hit.taken{border-color:#80604e;background:#292b24}
+.mobile-combat-hit [hidden]{display:none!important}
+</style>
 </head>
 <body class="mobile-menu-home">
 <div id="gameViewportScroll">
@@ -2177,7 +2195,7 @@ body.mobile-equipment #gameViewportScroll>.layout>.panel.right{
 <nav id="mobileHomeNav" aria-label="Game menu"></nav>
 <div class="layout">
 <aside class="panel left"><div class="nav" id="nav"></div><div class="mobile-nav"><label class="form-label" for="mobileSelect">Navigate</label><select id="mobileSelect"></select></div></aside>
-<main class="panel main"><section id="activityPanel" aria-label="Current activity"><div class="activity-head"><span class="activity-kicker">⚡ Current Activity</span><span id="activityName" class="activity-name">Idle · Choose an action</span><span id="progressText" class="activity-percent">0%</span><button id="stopBtn">Stop</button></div><div class="bar activity-track"><div class="fill" id="progressFill"></div></div><div id="activityFeed" class="activity-feed" aria-label="Recent activity rewards" aria-live="off" hidden><div id="activityFeedList" class="activity-feed-list"></div></div></section><nav id="quickNav" class="quick-nav" aria-label="Quick navigation">
+<main class="panel main"><section id="activityPanel" aria-label="Current activity"><div class="activity-head"><span class="activity-kicker">⚡ Current Activity</span><button type="button" id="activityName" class="activity-name" disabled>Idle · Choose an action</button><span id="progressText" class="activity-percent">0%</span><button id="stopBtn">Stop</button></div><div class="bar activity-track"><div class="fill" id="progressFill"></div></div><div id="activityFeed" class="activity-feed" aria-label="Recent activity rewards" aria-live="off" hidden><div id="activityFeedList" class="activity-feed-list"></div></div></section><nav id="quickNav" class="quick-nav" aria-label="Quick navigation">
 <button type="button" data-nav="world">🗺️ World</button><button type="button" data-nav="skills">📊 Skills</button><button type="button" data-nav="combat">⚔️ Combat</button><button type="button" data-nav="raid">⛰️ Raid</button><button type="button" data-nav="bank">🏦 Bank</button><button type="button" data-nav="journal">📜 Journal <span id="quickReady"></span></button>
  <span class="quick-nav-divider" aria-hidden="true"></span><div id="favoriteQuickNav" class="quick-favorites" aria-label="Pinned pages"></div><button type="button" id="pinCurrentView" data-pin-current title="Pin the current page to quick navigation" aria-pressed="false">☆ Pin page</button>
 </nav><div id="focusToolbar" class="focus-toolbar" hidden><label for="focusViewSelect">🧭 Menu</label><select id="focusViewSelect" aria-label="Choose game menu"></select><button type="button" id="focusOpenGear" title="Open equipment panel">⚔️ Gear</button></div><div id="main"></div></main>
@@ -5070,6 +5088,13 @@ function ensureCookingFire(){
  note(`🔥 Automatically lit ${item} · ${timeFmt(FIRE_FUEL[item])} burn time.`);
  return true;
 }
+function isCurrentSkillAction(skill,index){
+ return state.active?.type==='skill'&&state.active.skill===skill&&state.active.index===index;
+}
+function toggleSkillAction(skill,index){
+ if(isCurrentSkillAction(skill,index))return stop();
+ return startAction(skill,index);
+}
 function startAction(skill,index){
  const action=SKILLS[skill]?.actions?.[index];if(!action)return;
  if(levelFromXp(state.xp[skill]||0)<action.level){note('Skill level too low.');return}
@@ -6259,7 +6284,7 @@ function recipeCard(action,index,skill){
    ${requirements?`<div class="requirements" data-ingredients="${index}" aria-label="Required materials">${requirements}</div>`:`<span class="recipe-no-materials">No materials</span>`}
    <div class="recipe-owned">${stock}</div>
   </div>
-  <button type="button" class="recipe-quick-start" data-action="${index}" ${locked||missing||fireNeeded?'disabled':''}>${locked?'Locked':fireNeeded?'Need fire':missing?'Materials':already?'✓ Active':'Start'}</button>
+  <button type="button" class="recipe-quick-start ${already?'is-running':''}" data-action="${index}" ${!already&&(locked||missing||fireNeeded)?'disabled':''} aria-pressed="${already}">${already?'■ Stop':locked?'Locked':fireNeeded?'Need fire':missing?'Materials':'Start'}</button>
  </article>`;
 }
 // Mobile action carousel: desktop activity list and inspector remain unchanged.
@@ -6321,7 +6346,7 @@ function renderMobileAction(skill){
   ${bonus.length?`<div class="mobile-action-bonus">Bonus: ${bonus.map(item=>`${esc(item)} ×${fmt(count(item))} owned`).join(' · ')}</div>`:''}
   ${a.requiresFire?'<div class="mobile-action-fire">🔥 Requires a fire</div>':''}
   <div class="mobile-action-xp"><span>Skill progress · Lv ${lvl}</span><span>${lvl>=99?fmt(Math.max(0,XP_CONFIG.xpToMax+ascensionThreshold(ascensionPoints(skill)+1)-(state.xp[skill]||0)))+' XP to next AP':fmt(xpForLevel(lvl+1)-(state.xp[skill]||0))+' XP to next'}</span></div><div class="xpbar"><div class="fill" style="width:${xpFill(skill)}%"></div></div>
-  <button type="button" class="mobile-action-start" data-action="${i}" ${locked||missing||fireNeeded?'disabled':''}>${locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':active?'✓ Currently training':'▶ Start activity'}</button>
+  <button type="button" class="mobile-action-start ${active?'is-running':''}" data-action="${i}" ${!active&&(locked||missing||fireNeeded)?'disabled':''} aria-pressed="${active}">${active?'■ Stop activity':locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':'▶ Start activity'}</button>
  </section>`;
 }
 function refreshMobileAction(skill){
@@ -6357,8 +6382,9 @@ function refreshMobileAction(skill){
  const fill=node.querySelector('.xpbar .fill');if(fill)fill.style.width=xpFill(skill)+'%';
  const button=node.querySelector('.mobile-action-start');
  if(button){
-  button.disabled=locked||missing||fireNeeded;
-  button.textContent=locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':active?'✓ Currently training':'▶ Start activity';
+  button.disabled=!active&&(locked||missing||fireNeeded);
+  button.classList.toggle('is-running',active);button.setAttribute('aria-pressed',String(active));
+  button.textContent=active?'■ Stop activity':locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':'▶ Start activity';
  }
 }
 
@@ -6381,7 +6407,7 @@ function renderSkillFocus(skill){
    <div class="focus-materials">${requirements||'<p class="subdued small">No materials needed.</p>'}</div>
    ${a.requiresFire?'<div class="focus-fire">🔥 Requires a fire</div>':''}
   </div>
-  <button type="button" class="focus-start" data-action="${i}" ${locked||missing||fireNeeded?'disabled':''}>${locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':active?'✓ Currently training':'▶ Start activity'}</button>
+  <button type="button" class="focus-start ${active?'is-running':''}" data-action="${i}" ${!active&&(locked||missing||fireNeeded)?'disabled':''} aria-pressed="${active}">${active?'■ Stop activity':locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':'▶ Start activity'}</button>
  </section>`;
 }
 function refreshSkillFocus(skill){
@@ -6395,7 +6421,7 @@ function refreshSkillFocus(skill){
  }
  const xpValue=box.querySelector('[data-action-xp]');if(xpValue)xpValue.textContent=skillActionXpLabel(a);
  const duration=box.querySelector('#focusDuration');if(duration)duration.textContent=(actionDurationMs()/1000).toFixed(2)+'s';
- const btn=box.querySelector('.focus-start');if(btn){btn.disabled=locked||missing||fireNeeded;btn.textContent=locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':active?'✓ Currently training':'▶ Start activity';}
+ const btn=box.querySelector('.focus-start');if(btn){btn.disabled=!active&&(locked||missing||fireNeeded);btn.classList.toggle('is-running',active);btn.setAttribute('aria-pressed',String(active));btn.textContent=active?'■ Stop activity':locked?'🔒 Level '+a.level+' required':fireNeeded?'🔥 Fire required':missing?'Missing materials':'▶ Start activity';}
 }
 function renderFirePanel(){
  return `<section class="info-box" style="border-color:#8a663f"><h3 style="margin:0">🔥 Cooking Fire</h3>
@@ -6699,6 +6725,30 @@ function mobileCombatChoices(){
  return MONSTERS.map((m,i)=>({m,i})).filter(({m})=>m.area===state.world.location)
   .sort((a,b)=>Number(a.m.level)-Number(b.m.level)||a.m.name.localeCompare(b.m.name,'en'));
 }
+function mobileCombatHitInfo(monster){
+ const last=ui.combatLastHit;
+ if(!last||last.mode!=='combat'||last.enemy!==monster.name||performance.now()-last.at>=12000)return {key:'',player:'—',enemy:'—',detail:''};
+ return {key:String(last.at),player:last.dealt?fmt(last.dealt):'Miss',enemy:!last.countered?'No counter':last.taken?fmt(last.taken):'Miss / blocked',detail:last.strikes?'Rolls: '+last.strikes.map(n=>n?fmt(n):'Miss').join(' + '):''};
+}
+function mobileCombatHitHtml(monster){
+ const hit=mobileCombatHitInfo(monster);
+ return `<div class="mobile-combat-hits" data-last-exchange="${esc(hit.key)}" aria-label="Latest combat exchange">
+  <div class="mobile-combat-hit dealt"><small>⚔️ You hit</small><strong data-mobile-hit-dealt>${esc(hit.player)}</strong><small data-mobile-hit-detail ${hit.detail?'':'hidden'}>${esc(hit.detail)}</small></div>
+  <div class="mobile-combat-hit taken"><small>🛡️ Enemy hit</small><strong data-mobile-hit-taken>${esc(hit.enemy)}</strong></div>
+ </div>`;
+}
+function refreshMobileCombatHits(root,monster){
+ const panel=root.querySelector('.mobile-combat-hits');if(!panel)return;
+ const hit=mobileCombatHitInfo(monster);if(panel.dataset.lastExchange===hit.key)return;
+ panel.dataset.lastExchange=hit.key;
+ const dealt=panel.querySelector('[data-mobile-hit-dealt]'),taken=panel.querySelector('[data-mobile-hit-taken]'),detail=panel.querySelector('[data-mobile-hit-detail]');
+ if(dealt)dealt.textContent=hit.player;
+ if(taken)taken.textContent=hit.enemy;
+ if(detail){detail.textContent=hit.detail;detail.hidden=!hit.detail;}
+ if(hit.key&&!window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches){
+  for(const node of [dealt,taken])node?.animate?.([{opacity:.55,transform:'scale(.94)'},{opacity:1,transform:'scale(1)'}],{duration:220,easing:'ease-out'});
+ }
+}
 function renderMobileCombat(){
  const choices=mobileCombatChoices();
  if(!choices.length)return `<section id="mobileCombatCard" class="mobile-combat-card">No monsters in this area. Change your hunting area in Combat Settings.</section>`;
@@ -6718,7 +6768,8 @@ function renderMobileCombat(){
   <div class="mobile-combat-hero"><span class="mobile-combat-icon" role="img" aria-label="${esc(m.name)}">${monsterIcon(m)}</span><div class="mobile-combat-hp"><div><b>☠️ Monster HP</b><b data-mobile-monster-hp>${fmt(Math.ceil(hp))} / ${fmt(m.hp)}</b></div><div class="mobile-combat-hp-track"><span class="mobile-combat-hp-fill" data-mobile-monster-fill style="width:${(hp/m.hp*100).toFixed(2)}%"></span></div></div></div>
   <div class="mobile-combat-facts"><span><small>Monster level</small><b>${m.level}</b></span><span><small>Max hit</small><b>${fmt(m.maxHit)}</b></span><span><small>Weakness</small><b>${weaknessLabel(m.weakness)}</b></span></div>
   <div class="mobile-combat-player"><div class="between"><b>❤️ Your HP</b><b data-mobile-player-hp>${fmt(Math.ceil(state.hp))} / ${fmt(maxHp())}</b></div><div class="mobile-combat-hp-track"><span class="mobile-combat-hp-fill" data-mobile-player-fill style="width:${(state.hp/maxHp()*100).toFixed(2)}%"></span></div></div>
-  <button type="button" class="mobile-combat-fight" data-monster="${selected}">${isFighting?'✓ Fighting · Tap to restart':'⚔️ Fight '+esc(m.name)}</button>
+   ${mobileCombatHitHtml(m)}
+   <button type="button" class="mobile-combat-fight ${isFighting?'is-running':''}" data-monster="${selected}" aria-pressed="${isFighting}">${isFighting?'■ Stop fighting':'⚔️ Fight '+esc(m.name)}</button>
   <div class="mobile-combat-skills"><div class="mobile-combat-skills-title">Combat skills · XP & levels</div><div class="mobile-combat-skill-list">${['attack','strength','defence','ranged','magic','hitpoints'].map(skill=>`<span title="${esc(xpText(skill))}">${SKILLS[skill].icon} ${esc(label(skill))}<br><b data-mobile-combat-level="${skill}">Lv ${levelFromXp(state.xp[skill]||0)}</b></span>`).join('')}</div></div>
  </section>`;
 }
@@ -6732,7 +6783,8 @@ function refreshMobileCombat(){
  set('[data-mobile-player-hp]',fmt(Math.ceil(state.hp))+' / '+fmt(maxHp()));
  const enemyFill=root.querySelector('[data-mobile-monster-fill]');if(enemyFill)enemyFill.style.width=(hp/m.hp*100).toFixed(2)+'%';
  const playerFill=root.querySelector('[data-mobile-player-fill]');if(playerFill)playerFill.style.width=(state.hp/maxHp()*100).toFixed(2)+'%';
- const fight=root.querySelector('.mobile-combat-fight');if(fight)fight.textContent=isFighting?'✓ Fighting · Tap to restart':'⚔️ Fight '+m.name;
+ refreshMobileCombatHits(root,m);
+ const fight=root.querySelector('.mobile-combat-fight');if(fight){fight.textContent=isFighting?'■ Stop fighting':'⚔️ Fight '+m.name;fight.classList.toggle('is-running',isFighting);fight.setAttribute('aria-pressed',String(isFighting));}
  for(const skill of ['attack','strength','defence','ranged','magic','hitpoints'])set(`[data-mobile-combat-level="${skill}"]`,'Lv '+levelFromXp(state.xp[skill]||0));
  const food=Object.entries(FOOD).filter(([name])=>count(name)>0).sort((a,b)=>b[1]-a[1]);
  const preferred=food.find(([name])=>name===state.autoEat.food)||food[0];
@@ -6853,7 +6905,7 @@ function renderCombatLive(){
  for(const button of el('main').querySelectorAll('[data-monster]')){
   const index=Number(button.dataset.monster);
   const fighting=state.active?.type==='combat'&&state.monsterIndex===index;
-  button.textContent=fighting?'✓ Fighting':'Fight';
+  if(!button.classList.contains('mobile-combat-fight')){button.textContent=fighting?'■ Stop fighting':'Fight';button.classList.toggle('is-running',fighting);}
   button.setAttribute('aria-pressed',String(fighting));
   const card=button.closest('.monster');
   if(card)card.classList.toggle('is-fighting',fighting);
@@ -6887,8 +6939,8 @@ function renderSkillLive(){
   if(!action||!button)continue;
   const locked=levelFromXp(state.xp[ui.view]||0)<action.level,missing=!canStartSkillAction(action),fireNeeded=action.requiresFire&&!cookingHeatAvailable()&&!nextAutoFuel();
   const already=state.active?.type==='skill'&&state.active.skill===ui.view&&state.active.index===i;
-  button.disabled=locked||missing||fireNeeded;
-  button.textContent=locked?'Locked':fireNeeded?'Need fire':missing?'Materials':already?'✓ Active':'Start';
+  button.disabled=!already&&(locked||missing||fireNeeded);button.classList.toggle('is-running',already);button.setAttribute('aria-pressed',String(already));
+  button.textContent=already?'■ Stop':locked?'Locked':fireNeeded?'Need fire':missing?'Materials':'Start';
   card.classList.toggle('is-locked',locked);
   // Refresh bank counts on action completion, spending, selling and offline catch-up.
   // Update text only: don't recreate cards or interrupt buttons while training.
@@ -7528,6 +7580,12 @@ function renderLog(){
  const box=el('log');if(!box)return;
  box.innerHTML=state.log.slice(0,35).map(x=>`<div class="${x.includes('reached level')?'level-msg':x.includes('RARE DROP')||x.includes('Defeated')?'loot-msg':''}">${esc(x)}</div>`).join('');
 }
+function openCurrentActivity(){
+ const active=state.active;if(!active)return;
+ if(active.type==='skill'&&SKILLS[active.skill]?.actions?.[active.index])return navigate(active.skill,{skillAction:active.index});
+ if(active.type==='combat'&&MONSTERS[state.monsterIndex]){ui.combatPanel='fight';return navigate('combat',{monsterIndex:state.monsterIndex});}
+ if(active.type==='raid')return navigate('raid');
+}
 function renderProgress(){
  const current=state.active;
  let name='Idle · Choose an action';
@@ -7541,6 +7599,9 @@ function renderProgress(){
  el('activityName').textContent=name;el('activityName').title=name;el('progressFill').style.width=clamp(state.progress||0,0,100)+'%';
  el('progressText').textContent=Math.floor(clamp(state.progress||0,0,100))+'%';
  el('stopBtn').disabled=!current;
+ const activityButton=el('activityName');activityButton.disabled=!current;
+ el('activityPanel').classList.toggle('has-current-activity',!!current);
+ activityButton.setAttribute('aria-label',current?'Open current activity: '+name:name);
 }
 function refreshSummary(){
  el('summary').innerHTML=`<span class="stat">⭐ Total Lv <b>${fmt(totalSkillLevel())}</b></span><span class="stat">✨ XP <b>${fmt(totalSkillXp())}</b></span><span class="stat">⚔️ Combat <b>${combatLevel()}/${COMBAT_CONFIG.maxLevel}</b></span><span class="stat">❤️ <b>${Math.ceil(state.hp)}/${maxHp()}</b> HP</span><span class="stat">🪙 <b>${fmt(count('Coins'))}</b></span><span class="stat">🏦 <b>${fmt(bankUsed())}/${GAME_CONFIG.bankSlots}</b> stacks</span><span class="stat">${state.active?'⚡ Working':'💤 Idle'}</span>`;
@@ -7798,7 +7859,7 @@ function handleClick(e){
   }
   return;
  }
- if(b.hasAttribute('data-action'))return startAction(ui.view,Number(b.dataset.action));
+ if(b.hasAttribute('data-action'))return toggleSkillAction(ui.view,Number(b.dataset.action));
  if(b.hasAttribute('data-inspect-monster'))return inspectMonster(Number(b.dataset.inspectMonster));
  if(b.hasAttribute('data-inspect-raid'))return inspectMonster(Number(b.dataset.inspectRaid),true);
  if(b.hasAttribute('data-loadout-view')){ui.loadoutTab=Number(b.dataset.loadoutView);showMobileInventory('gear',ui.view);return;}
@@ -7807,7 +7868,7 @@ function handleClick(e){
  if(b.hasAttribute('data-loadout-clear-preview')){editLoadoutSlot(b.dataset.loadoutClearPreview,null);return;}
  if(b.hasAttribute('data-loadout-save'))return saveEquipmentLoadout(Number(b.dataset.loadoutSave));
  if(b.hasAttribute('data-loadout-equip'))return equipEquipmentLoadout(Number(b.dataset.loadoutEquip));
- if(b.hasAttribute('data-monster'))return startCombat(Number(b.dataset.monster));
+ if(b.hasAttribute('data-monster')){const index=Number(b.dataset.monster);return state.active?.type==='combat'&&state.monsterIndex===index?stop():startCombat(index);}
  if(b.hasAttribute('data-select-raid'))return selectRaid(b.dataset.selectRaid);
  if(b.hasAttribute('data-raid-start'))return startRaidWave();
  if(b.closest('#bankItemSheet')&&b.matches('[data-open-raid-chest],[data-equip],[data-burn]'))el('bankItemSheet').close();
@@ -7988,6 +8049,11 @@ el('main').addEventListener('change',handleInput);
 el('sidebar').addEventListener('change',handleInput);
 el('mobileSelect').onchange=ev=>navigate(ev.target.value);
 el('stopBtn').onclick=()=>stop();
+ el('activityPanel').addEventListener('click',event=>{
+  if(event.target.closest('#stopBtn'))return;
+  // Clicking the title, label, progress bar or percent opens the running activity.
+  openCurrentActivity();
+ });
 el('bankTab').onclick=()=>navigate('bank');
 el('mobileEquipmentBack').onclick=()=>{
  document.body.classList.remove('mobile-equipment');
