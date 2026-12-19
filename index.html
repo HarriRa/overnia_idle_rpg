@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.19.1">
+<meta name="overnia-build-version" content="2026.12.19.3">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -2139,8 +2139,40 @@ body[data-current-view="bank"] #activityFeed{display:none}
 .world-quest-region .world-quest>summary{min-height:44px;font-size:12px;padding:7px 9px}
 .world-quest-region .world-quest>summary small{max-width:32%;white-space:normal;text-align:right}
 </style>
+<style id="overnia-persistent-adventure-navigation">
+/* A single scrolling game viewport and a real, non-scrolling footer. Keeping
+   the footer in the app shell rather than position:fixed avoids iOS PWA's
+   fixed-position viewport/compositing issues during long pages and scrolling. */
+html{height:100%;overflow:hidden;scroll-padding-bottom:0}
+html body,html body.focus-mode,html body.mobile-menu-home,html body.focus-mode.mobile-menu-home{
+ height:100vh!important;height:100dvh!important;height:var(--overnia-viewport-height,100dvh)!important;
+ min-height:0!important;max-height:none!important;overflow:hidden!important;
+ display:flex!important;flex-direction:column!important;
+ padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) 0 env(safe-area-inset-left,0px)!important;
+}
+#gameViewportScroll{flex:1 1 0;min-height:0;min-width:0;width:100%;overflow-y:auto;overflow-x:hidden;
+ overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;scroll-padding-block:8px;}
+#gameViewportScroll>header{display:none!important}
+#gameViewportScroll>.layout{display:block!important;min-height:0!important;height:auto!important;max-height:none!important;
+ width:100%;max-width:none;padding:7px 10px 16px;overflow:visible!important;margin:0 auto}
+#gameViewportScroll>.layout>.panel.main{min-height:0!important;height:auto!important;max-height:none!important;overflow:visible!important}
+body.mobile-menu-home #gameViewportScroll>.layout{display:none!important}
+body.mobile-equipment #gameViewportScroll>.layout>.panel.main{display:none!important}
+body.mobile-equipment #gameViewportScroll>.layout>.panel.right{
+ height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;
+ position:relative!important;inset:auto!important;transform:none!important;visibility:visible!important;
+ pointer-events:auto!important;width:100%!important;
+}
+#mobileAdventureNav{
+ position:relative!important;inset:auto!important;flex:0 0 auto;align-self:stretch;width:100%;margin:0;
+ padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px));z-index:60;
+}
+/* The scrolling area ends above the footer so the last controls stay accessible. */
+#mobileAdventureNav button{min-height:50px;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.15}
+</style>
 </head>
 <body class="mobile-menu-home">
+<div id="gameViewportScroll">
 <header><div><h1>🌄 Overnia Idle RPG <span class="version">v5.6 · Polish & Stability</span></h1><div class="stats" id="summary"></div></div><div class="top-controls"><div class="profile-switch" role="group" aria-label="Character profile"><button type="button" id="mainProfileBtn" class="active" aria-pressed="true">🛡️ Main</button><button type="button" id="devProfileBtn" aria-pressed="false">🧪 Dev</button></div><button id="focusModeBtn" type="button" aria-pressed="false" title="Switch between fixed workspace and classic scrolling layout">🎯 Focus Mode</button><button id="devToolsBtn" type="button" hidden>🛠 Dev Tools</button></div><span id="petStatus" class="pet-status" aria-live="polite" style="display:block;width:max-content;max-width:95%;margin:6px 14px">🐾 No pet summoned</span></header>
 <nav id="mobileHomeNav" aria-label="Game menu"></nav>
 <div class="layout">
@@ -2150,7 +2182,9 @@ body[data-current-view="bank"] #activityFeed{display:none}
  <span class="quick-nav-divider" aria-hidden="true"></span><div id="favoriteQuickNav" class="quick-favorites" aria-label="Pinned pages"></div><button type="button" id="pinCurrentView" data-pin-current title="Pin the current page to quick navigation" aria-pressed="false">☆ Pin page</button>
 </nav><div id="focusToolbar" class="focus-toolbar" hidden><label for="focusViewSelect">🧭 Menu</label><select id="focusViewSelect" aria-label="Choose game menu"></select><button type="button" id="focusOpenGear" title="Open equipment panel">⚔️ Gear</button></div><div id="main"></div></main>
 <aside class="panel right" id="focusSidebar" aria-label="Bank, Equipment and Potions"><div class="focus-drawer-heading"><strong id="focusDrawerTitle">🏦 Your Bank</strong><button id="focusCloseBtn" type="button" aria-label="Close side panel">✕</button></div><button id="mobileEquipmentBack" type="button" hidden>‹ Back to Combat</button><div class="tabs"><button id="bankTab" class="selected">🏦 Bank</button><button id="gearTab">⚔️ Equipment</button><button id="potionTab">🧪 Potions</button></div><div id="sidebar"></div><details id="activityLogDetails" class="activity-log-details" open><summary>📜 Activity log</summary><div class="log" id="log" aria-live="polite"></div></details></aside>
-</div><div id="focusScrim" class="focus-scrim" hidden></div><nav id="focusDock" class="focus-dock" aria-label="Focus Mode shortcuts" hidden><button type="button" data-focus-nav="skills">📊<span>Skills</span></button><button type="button" data-focus-nav="combat">⚔️<span>Combat</span></button><button type="button" data-focus-sidebar="bank">🏦<span>Bank</span></button><button type="button" data-focus-sidebar="gear">🛡️<span>Gear</span></button><button type="button" data-focus-sidebar="potions">🧪<span>Potions</span></button></nav><div class="toast" id="toast" role="status"></div>
+</div>
+</div><!-- gameViewportScroll -->
+<div id="focusScrim" class="focus-scrim" hidden></div><nav id="focusDock" class="focus-dock" aria-label="Focus Mode shortcuts" hidden><button type="button" data-focus-nav="skills">📊<span>Skills</span></button><button type="button" data-focus-nav="combat">⚔️<span>Combat</span></button><button type="button" data-focus-sidebar="bank">🏦<span>Bank</span></button><button type="button" data-focus-sidebar="gear">🛡️<span>Gear</span></button><button type="button" data-focus-sidebar="potions">🧪<span>Potions</span></button></nav><div class="toast" id="toast" role="status"></div>
 <nav id="mobileAdventureNav" aria-label="Adventure">
  <button type="button" data-mobile-view="world"><span aria-hidden="true">🗺️</span>World</button>
  <button type="button" data-mobile-view="shop"><span aria-hidden="true">🛒</span>Shop</button>
@@ -2777,7 +2811,8 @@ const BOSS_PETS={
  'Astral Hierophant':['Starling',1/1900,'✨'],
  'Belroth':['Duskling',1/2500,'🐉'],
  'Nyxara, the Rift Sovereign':['Noxwing',1/3000,'🌑'],
- 'Valthor, the Eternal Devourer':['Vexaris',1/1500,'🐲']
+ 'Valthor, the Eternal Devourer':['Vexaris',1/1500,'🐲'],
+ 'Azhurion, the Arcane Tyrant':['Runewisp',1/1500,'🔮']
 };
 // v4.8: one cosmetic companion can be summoned at a time. Small passive bonuses.
 const PET_EFFECTS={
@@ -2789,7 +2824,8 @@ const PET_EFFECTS={
  'Astral Hierophant':{xpBonus:.05,description:'training XP'},
  'Belroth':{luckBonus:.05,description:'loot luck'},
  'Nyxara, the Rift Sovereign':{defencePct:.05,description:'defence'},
- 'Valthor, the Eternal Devourer':{petMeleeDamage:.05,petRangedDamage:.05,petMagicDamage:.05,description:'damage (all combat styles)'}
+ 'Valthor, the Eternal Devourer':{petMeleeDamage:.05,petRangedDamage:.05,petMagicDamage:.05,description:'damage (all combat styles)'},
+ 'Azhurion, the Arcane Tyrant':{petMagicDamage:.05,petMagicAccuracy:.05,description:'magic damage & accuracy'}
 };
 // Skilling companions use namespaced keys so existing boss saves stay intact.
 const SKILLING_PETS={
@@ -3094,7 +3130,7 @@ for(const [name,gear] of Object.entries(RAID_GEAR)){
  if(gear.combatType==='magic')MAGIC_STAVES[name]=gear;
 }
 // Drop-only endgame magic weapon. Uses the same Soul Shard spell system as all other staves.
-const ARCANE_TYRANT_STAFF={slot:'weapon',combatType:'magic',requiredSkill:'magic',requiredLevel:99,magicAccuracy:375,magicPower:350,maxCharges:2600};
+const ARCANE_TYRANT_STAFF={slot:'weapon',combatType:'magic',requiredSkill:'magic',requiredLevel:99,magicAccuracy:375,magicPower:390,maxCharges:2600};
 registerGear('Azhurion Arcane Staff',ARCANE_TYRANT_STAFF);
 MAGIC_STAVES['Azhurion Arcane Staff']=ARCANE_TYRANT_STAFF;
 // The Rift Citadel is a separate raid with its own checkpoint and chest.
@@ -4093,6 +4129,7 @@ function overniaRpgAssetIcon(item){
 }
 
 function itemIcon(item){
+ if(item==='Runewisp')return '🔮';
  if(item==='Azhurion Arcane Staff')return overniaGearIcon(item);
  if(item==='Obsidian Arrows')return overniaUniversalIcon(item);
  if(isRaidValuable(item))return RAID_VALUABLES[item].icon;
@@ -4969,7 +5006,7 @@ function gearMods(equipment=state.equipment){
   }
  }
  for(const skill of Object.keys(SKILLING_PETS))mods[skill+'XpBonus']??=0;
- for(const k of ['petMeleeAccuracy','petMeleeDamage','petRangedAccuracy','petRangedDamage','petMagicDamage'])mods[k]=0;
+ for(const k of ['petMeleeAccuracy','petMeleeDamage','petRangedAccuracy','petRangedDamage','petMagicAccuracy','petMagicDamage'])mods[k]=0;
  const summoned=activePetBoss();
  if(summoned)for(const [stat,value] of Object.entries(PET_EFFECTS[summoned])){
   if(stat!=='description'&&Object.prototype.hasOwnProperty.call(mods,stat))mods[stat]+=value*petCount(summoned);
@@ -6098,6 +6135,9 @@ function renderMobileHomeNav(){
   else button.removeAttribute('aria-current');
  }
 }
+function resetMobileScroll(){
+ const surface=el('gameViewportScroll');if(surface)surface.scrollTop=0;
+}
 function showMobileInventory(tab,origin){
  const body=document.body;
  body.classList.remove('mobile-menu-home','mobile-combat-settings-open');
@@ -6107,7 +6147,7 @@ function showMobileInventory(tab,origin){
  el('mobileEquipmentBack').textContent=origin==='bank'?'‹ Back to Bank':'‹ Back to '+viewLabel(origin);
  closeFocusDrawer();hideItemTooltip();renderSidebar();renderMobileHomeNav();
  el('focusSidebar').scrollTop=0;
- window.scrollTo(0,0);
+ resetMobileScroll();
 }
 function showMobileSkills(){
  if(el('bankItemSheet')?.open)el('bankItemSheet').close();
@@ -6115,7 +6155,7 @@ function showMobileSkills(){
  document.body.classList.remove('mobile-equipment','mobile-combat-settings-open');
  document.body.classList.add('mobile-menu-home');
  renderMobileHomeNav();
- window.scrollTo(0,0);
+ resetMobileScroll();
 }
 document.addEventListener('click',event=>{
  const button=event.target.closest('[data-mobile-view]');if(!button)return;
@@ -6176,8 +6216,7 @@ function navigate(view,{monsterIndex,skillAction}={}){
  if(view==='combat')ui.combatTargetIndex=monsterIndex??(state.active?.type==='combat'?state.monsterIndex:null);
  ui.view=view;renderNav();renderMain();refreshDynamic();
  // Always begin a new page at its top; previous scroll position was confusing in Classic View.
- if(focusModeEnabled){const panel=document.querySelector('.panel.main');if(panel)panel.scrollTop=0;}
- else window.scrollTo({top:0,behavior:'instant'});
+ resetMobileScroll();
 }
 function xpText(skill){const xp=state.xp[skill]||0,lvl=levelFromXp(xp);return `Level ${lvl} · ${fmt(xp)} XP${lvl>=99?` · ${fmt(ascensionPoints(skill)-ascensionRanks(skill).reduce((a,b)=>a+b,0))} AP available · ${fmt(Math.max(0,XP_CONFIG.xpToMax+ascensionThreshold(ascensionPoints(skill)+1)-xp))} XP to next AP`:' · '+fmt(xpForLevel(lvl+1)-xp)+' to next level'}`}
 function xpFill(skill){const xp=state.xp[skill]||0,lvl=levelFromXp(xp);if(lvl>=99){const n=ascensionPoints(skill),a=ascensionThreshold(n),b=ascensionThreshold(n+1);return clamp((xp-XP_CONFIG.xpToMax-a)/(b-a)*100,0,100)}return clamp((xp-xpForLevel(lvl))/(xpForLevel(lvl+1)-xpForLevel(lvl))*100,0,100)}
@@ -6511,6 +6550,8 @@ function inspectMonster(index,raid=false){
   if(m.unique)drops.push(monsterLootRow(m.unique.item,`${pct(clamp(m.unique.chance*(1+gearMods().luckBonus),0,.95))} per kill · unique`,true));
   if(m.componentDrop){const d=m.componentDrop;drops.push(monsterLootRow(d.item,`${pct(d.chance)} per kill · special material`,true));if(d.extraItem)drops.push(monsterLootRow(d.extraItem,`${pct(d.extraChance)} per kill · special material`,true))}
   for(const [name,chance] of m.bossGearDrops||[])drops.push(monsterLootRow(name,`${pct(clamp(chance*(1+gearMods().luckBonus),0,.95))} per kill · boss-exclusive${m===ARCANE_TYRANT?' · base 1/'+Math.round(1/chance):''}`,true));
+    const pet=BOSS_PETS[m.name];
+  if(pet)drops.push(monsterLootRow(pet[0],'Pet · 1 in '+fmt(Math.round(1/pet[1]))+' · '+petEffectText(m.name),true));
   if(!drops.length)drops.push('<p class="subdued">No direct loot from this monster.</p>');
  }
  const set=GEAR_SETS.find(s=>s.name===m.gearSet);
@@ -7519,7 +7560,7 @@ function refreshDynamic(){
  else if(ui.view==='town')renderTown();
  if(ui.sidebarTab==='bank')renderBankGrid('side');
  else{
-  const parent=el('sidebar').closest('.right');const scroll=parent.scrollTop;
+  const parent=document.body.classList.contains('mobile-equipment')?el('gameViewportScroll'):el('sidebar').closest('.right');const scroll=parent.scrollTop;
   if(ui.sidebarTab==='gear'){
    // Preserve focused loadout name while an action completes.
    if(!document.activeElement?.hasAttribute('data-loadout-name')&&!document.activeElement?.hasAttribute('data-loadout-role'))renderGearSidebar();
@@ -7685,8 +7726,7 @@ function handleClick(e){
  if(b.hasAttribute('data-world-open')){
   if(!OVERNIA_PLACE_BY_ID[b.dataset.worldOpen]){toast('Unknown region');return;}
   ui.regionDetail=b.dataset.worldOpen;ui.regionLandmark=0;ui.regionPlaceOpen=false;ui.worldSection='atlas';renderWorldMain();
-  if(focusModeEnabled)document.querySelector('.panel.main')?.scrollTo({top:0,behavior:'instant'});
-  else el('main')?.scrollIntoView({block:'start',behavior:'instant'});
+  resetMobileScroll();
   return;
  }
  if(b.hasAttribute('data-region-back')){ui.regionPlaceOpen=false;if(b.dataset.regionBack==='atlas')ui.regionDetail=null;renderWorldMain();el('main').scrollIntoView({block:'nearest'});return;}
@@ -7954,7 +7994,7 @@ el('mobileEquipmentBack').onclick=()=>{
  const origin=document.body.dataset.equipmentOrigin;
  if(origin==='menu')showMobileSkills();
  else navigate(origin);
- window.scrollTo(0,0);
+ resetMobileScroll();
 };
 el('gearTab').onclick=()=>openFocusSidebar('gear');
 el('potionTab').onclick=()=>openFocusSidebar('potions');
@@ -8072,7 +8112,7 @@ async function catchUpOffline(){
  }
  note(`🌙 Offline: ${fmt(completed)} actions while away (${afkDuration(rewardedMs/1000)} rewarded).`);
  save();render();
- window.scrollTo({top:0,behavior:'instant'});
+ resetMobileScroll();
  showOfflineReport(before,gap/1000,rewardedMs/1000,actionName,completed);
  el('afkContinue').hidden=false;
 }
@@ -8337,6 +8377,23 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
   window.addEventListener('online', () => {
     if (Date.now() - lastChecked > 20000) checkForUpdate();
   });
+})();
+</script>
+<script id="overnia-viewport-sync">
+(function(){
+ const root=document.documentElement;
+ const viewport=window.visualViewport;
+ function syncViewport(){
+  // Pinch zoom should zoom the page, not resize its logical layout.
+  const height=viewport&&Math.abs(viewport.scale-1)<0.02?viewport.height:window.innerHeight;
+  if(Number.isFinite(height)&&height>0)root.style.setProperty('--overnia-viewport-height',Math.round(height)+'px');
+ }
+ syncViewport();
+ window.addEventListener('resize',syncViewport,{passive:true});
+ window.addEventListener('pageshow',syncViewport);
+ window.addEventListener('orientationchange',()=>{syncViewport();setTimeout(syncViewport,100);setTimeout(syncViewport,350);});
+ if(viewport){viewport.addEventListener('resize',syncViewport,{passive:true});viewport.addEventListener('scroll',syncViewport,{passive:true});}
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncViewport();});
 })();
 </script>
 </body></html>
