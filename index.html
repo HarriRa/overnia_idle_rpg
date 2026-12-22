@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.19.5">
+<meta name="overnia-build-version" content="2026.12.22.2">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -3820,13 +3820,14 @@ function permanentBonuses(){
 }
 function actionDurationMs(){
  const base=Math.max(100,Number(state.actionMs)||GAME_CONFIG.actionMs);
- if(state.active?.type!=='skill')return Math.max(100,base*(1-(state.active?asc('attackSpeed'):0)));
+ const globalHaste=state.active?asc('globalActionSpeed'):0;
+ if(state.active?.type!=='skill')return Math.max(100,base*Math.max(.25,(1-(state.active?asc('attackSpeed'):0))*(1-globalHaste)));
  const perks=permanentBonuses();
  const haste=Math.min(.25,(perks.skills[state.active.skill]||0));
  const skill=state.active.skill;
  const equipped=skill==='woodcutting'?state.equipment?.axe:skill==='mining'?state.equipment?.pickaxe:null;
  const toolHaste=equipped?Math.max(0,Number(EQUIPMENT[equipped]?.[skill+'Speed']||0)):0;
- return Math.max(100,base*Math.max(.25,(1-haste)*(1-toolHaste)*(1-asc(skill+'Speed'))*(1-clamp(gearMods().skillingSpeed,0,.75))));
+ return Math.max(100,base*Math.max(.25,(1-haste)*(1-toolHaste)*(1-asc(skill+'Speed'))*(1-clamp(gearMods().skillingSpeed,0,.75))*(1-globalHaste)));
 }
 function perkDescription(perk){
  if(!perk)return '';
@@ -4425,7 +4426,7 @@ const emptyStats=()=>({bySkill:{},produced:{},kills:{},logsBurned:0,treasures:0,
 // Ascension: unspent points are derived from lifetime XP, never minted twice.
 // Entries: [stat key, amount per rank, display name, percent?].
 const ASCENSION_PERKS={
- archaeology:[['archaeologyYield',.01,'Extra relic fragments',1],['globalXp',.005,'Global XP',1],['globalAccuracy',.005,'Global accuracy',1]],
+ archaeology:[['archaeologyYield',.01,'Extra relic fragments',1],['globalActionSpeed',.01,'Global action speed',1],['globalAccuracy',.005,'Global accuracy',1]],
  mining:[['miningYield',.01,'Extra ore',1],['block',1,'Flat damage block'],['defence',2,'Armour defence']],
  woodcutting:[['woodcuttingYield',.01,'Extra logs',1],['rangedDamage',.005,'Ranged damage',1],['attackSpeed',.005,'Attack speed',1]],
  fishing:[['fishingYield',.01,'Extra fish',1],['hp',10,'Max HP'],['foodHealing',.01,'Food healing',1]],
@@ -4435,9 +4436,9 @@ const ASCENSION_PERKS={
  agriculture:[['agricultureYield',.01,'Extra crops',1],['hp',10,'Max HP'],['potionDuration',.01,'Potion duration',1]],
  fletching:[['fletchingSaving',.01,'Material saving',1],['rangedDamage',.005,'Ranged damage',1],['rangedAccuracy',.005,'Ranged accuracy',1]],
  alchemy:[['potionDuration',.01,'Potion duration',1],['magicDamage',.005,'Magic damage',1],['potionStrength',.005,'Potion strength',1]],
- enchanting:[['shardYield',.01,'Extra Soul Shards from salvaging',1],['globalDamage',.005,'Global damage',1],['globalAccuracy',.005,'Global accuracy',1]],
- attack:[['meleeAccuracy',.01,'Melee accuracy',1],['globalDamage',.005,'Global damage',1],['attackSpeed',.005,'Attack speed',1]],
- strength:[['meleeDamage',.01,'Melee damage',1],['globalDamage',.005,'Global damage',1],['gatherBonus',.01,'Global gathering yield',1]],
+ enchanting:[['shardYield',.01,'Extra Soul Shards from salvaging',1],['globalActionSpeed',.01,'Global action speed',1],['globalAccuracy',.005,'Global accuracy',1]],
+ attack:[['meleeAccuracy',.01,'Melee accuracy',1],['globalActionSpeed',.01,'Global action speed',1],['attackSpeed',.005,'Attack speed',1]],
+ strength:[['meleeDamage',.01,'Melee damage',1],['globalActionSpeed',.01,'Global action speed',1],['gatherBonus',.01,'Global gathering yield',1]],
  defence:[['defence',2,'Armour defence'],['block',2,'Flat damage block'],['hp',10,'Max HP']],
  hitpoints:[['hp',20,'Max HP'],['foodHealing',.01,'Food healing',1],['block',1,'Flat damage block']],
  ranged:[['rangedDamage',.01,'Ranged damage',1],['rangedAccuracy',.01,'Ranged accuracy',1],['ammoSaving',.005,'Arrow saving chance',1]],
@@ -4449,10 +4450,10 @@ const ASCENSION_ALTAR=[
  {id:'arcane',item:'Magic Logs',base:100000,perk:['magicDamage',.005,'Magic damage',1]},
  {id:'vitality',item:'Cooked Shark',base:5000,perk:['hp',10,'Max HP']},
  {id:'forge',item:'Dragonite Bar',base:20000,perk:['defence',1,'Armour defence']},
- {id:'wisdom',item:'Coins',base:100000000,perk:['globalXp',.005,'Global XP',1]}
+ {id:'wisdom',item:'Coins',base:100000000,perk:['globalActionSpeed',.01,'Global action speed',1]}
 ];
-const ASCENSION_CAPS={attackSpeed:.75,cookingSpeed:.75,smithingSaving:.5,craftingSaving:.5,fletchingSaving:.5,foodSaving:.5,ammoSaving:.5,magicSaving:.5};
-const ASCENSION_FIRST_XP=10000000, ASCENSION_GROWTH=.03, ALTAR_GROWTH=.03;
+const ASCENSION_CAPS={globalActionSpeed:.75,attackSpeed:.75,cookingSpeed:.75,smithingSaving:.5,craftingSaving:.5,fletchingSaving:.5,foodSaving:.5,ammoSaving:.5,magicSaving:.5};
+const ASCENSION_FIRST_XP=10000000, ASCENSION_GROWTH=.025, ALTAR_GROWTH=.025;
 function ascensionThreshold(points){return Math.max(0,Math.ceil(ASCENSION_FIRST_XP/ASCENSION_GROWTH*Math.expm1(points*Math.log1p(ASCENSION_GROWTH))-1e-6))}
 function ascensionPoints(skill,xp=state.xp[skill]){
  const excess=Math.max(0,(Number(xp)||0)-XP_CONFIG.xpToMax);
@@ -4470,6 +4471,14 @@ function normalizeAscension(raw){
   let left=ascensionPoints(skill);const ranks=Array.isArray(raw?.[skill])?raw[skill]:[];
   clean[skill]=[0,1,2].map(i=>{const n=Math.min(left,Math.max(0,Math.floor(Number(ranks[i])||0)));left-=n;return n});
  }
+ // New speed sources can put a legacy character over the shared cap. Keep
+ // paid altar ranks, and return excess skill ranks as unspent AP rather than
+ // leaving permanent points in upgrades that no longer have an effect.
+ let speedRanksLeft=Math.max(0,Math.round(ASCENSION_CAPS.globalActionSpeed/.01)-altarRank('wisdom'));
+ for(const [skill,perks] of Object.entries(ASCENSION_PERKS))perks.forEach((perk,i)=>{
+  if(perk[0]!=='globalActionSpeed')return;
+  const kept=Math.min(clean[skill][i],speedRanksLeft);clean[skill][i]=kept;speedRanksLeft-=kept;
+ });
  return clean;
 }
 function normalizeAscensionAltar(raw){return Object.fromEntries(ASCENSION_ALTAR.map(a=>[a.id,Math.min(Number.MAX_SAFE_INTEGER,Math.max(0,Math.floor(Number(raw?.[a.id])||0)))]))}
@@ -4495,6 +4504,7 @@ function buyAscension(skill,i){
 }
 function buyAltar(id,ask=true){
  const a=ASCENSION_ALTAR.find(a=>a.id===id);if(!a||offlineRunning||!ascensionUnlocked())return false;
+ if(asc(a.perk[0])>=(ASCENSION_CAPS[a.perk[0]]??Infinity)-1e-9)return false;
  const cost=altarCost(a);if(!Number.isSafeInteger(cost)||count(a.item)<cost)return false;
  if(ask&&!confirm(`Sacrifice ${fmt(cost)} ${a.item==='Coins'?'GP':a.item} for ${ascensionValue(a.perk)} ${a.perk[2]} permanently?`))return false;
  const before=maxHp();add(a.item,-cost);state.ascensionAltar={...state.ascensionAltar,[id]:altarRank(id)+1};
@@ -4868,7 +4878,7 @@ function restore(){
   // Historic saves had Farming and Animal Husbandry before they became Agriculture.
   if(raw.xp.agriculture===undefined&&(raw.xp.farming!==undefined||raw.xp.animalHusbandry!==undefined))state.xp.agriculture=(raw.xp.farming||0)+(raw.xp.animalHusbandry||0);
   delete state.xp.farming;delete state.xp.animalHusbandry;delete state.xp.herblore;delete state.stats.bySkill.herblore;
-  state.ascension=normalizeAscension(raw.ascension);state.ascensionAltar=normalizeAscensionAltar(raw.ascensionAltar);
+  state.ascensionAltar=normalizeAscensionAltar(raw.ascensionAltar);state.ascension=normalizeAscension(raw.ascension);
   if(raw.xp.hitpoints===undefined){state.xp.hitpoints=((raw.xp.attack||0)+(raw.xp.strength||0)+(raw.xp.defence||0))*.25;state.hp=Math.max(1,Math.round((Number(raw.hp)||100)/100*maxHp()))}
   if(!OVERNIA_PLACE_BY_ID[state.world.location])state.world.location='hearthwick';
   if(!state.world.visited.includes(state.world.location))state.world.visited.push(state.world.location);
@@ -5032,7 +5042,7 @@ function gearMods(equipment=state.equipment){
   if(stat!=='description'&&Object.prototype.hasOwnProperty.call(mods,stat))mods[stat]+=value*petCount(summoned);
  }
  const perks=permanentBonuses();
- mods.xpBonus+=perks.globalXp+asc('globalXp')+townBonus('globalXp');
+ mods.xpBonus+=perks.globalXp+townBonus('globalXp');
   mods.defence+=townBonus('defence');
  const ap=ascensionBonuses();
  for(const k of ['block','defence','gatherBonus','miningYield','woodcuttingYield','fishingYield','agricultureYield','archaeologyYield'])mods[k]=(mods[k]||0)+(ap[k]||0);
@@ -7543,15 +7553,15 @@ function renderAscension(){
  let body='';
  if(ascensionTab==='altar'){
   body=`<section class="info-box"><h3>Altar of Ascension</h3><p>Offer resources for permanent bonuses. Each purchase increases its own price by ${ALTAR_GROWTH*100}%.</p>${unlocked?'':'<p>Requires any skill at level 99.</p>'}${ASCENSION_ALTAR.map(a=>{
-   const n=altarRank(a.id),cost=altarCost(a),afford=unlocked&&Number.isSafeInteger(cost)&&count(a.item)>=cost;
-   return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(a.perk[2])} · ${ascensionValue(a.perk)}</strong><small>Rank ${fmt(n)} · Total ${ascensionValue(a.perk,n)}</small><small class="asc-amount">${fmt(cost)} ${a.item==='Coins'?'GP':esc(a.item)} · Owned ${fmt(count(a.item))}</small></div><button data-asc-altar="${a.id}" ${afford?'':'disabled'}>Sacrifice</button></div>`;
+   const n=altarRank(a.id),cost=altarCost(a),cap=ASCENSION_CAPS[a.perk[0]],capped=cap!==undefined&&asc(a.perk[0])>=cap-1e-9,afford=unlocked&&!capped&&Number.isSafeInteger(cost)&&count(a.item)>=cost;
+   return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(a.perk[2])} · ${ascensionValue(a.perk)}</strong><small>Rank ${fmt(n)} · From altar ${ascensionValue(a.perk,n)}</small>${cap?`<small>Combined bonus ${pct(asc(a.perk[0]))} / ${pct(cap)} cap${capped?' · Reached':''}</small>`:''}<small class="asc-amount">${fmt(cost)} ${a.item==='Coins'?'GP':esc(a.item)} · Owned ${fmt(count(a.item))}</small></div><button data-asc-altar="${a.id}" ${afford?'':'disabled'}>Sacrifice</button></div>`;
   }).join('')}</section>`;
  }else{
   const skill=ascensionSelected,perks=ASCENSION_PERKS[skill],xp=state.xp[skill]||0,points=ascensionPoints(skill),ranks=ascensionRanks(skill),available=points-ranks.reduce((a,b)=>a+b,0),excess=Math.max(0,xp-XP_CONFIG.xpToMax),current=ascensionThreshold(points),next=ascensionThreshold(points+1),open=levelFromXp(xp)>=99;
   const progress=clamp((excess-current)/Math.max(1,next-current)*100,0,100);
-  body=`<div class="asc-skill-grid">${Object.keys(ASCENSION_PERKS).sort((a,b)=>label(a).localeCompare(label(b))).map(k=>{const left=ascensionPoints(k)-ascensionRanks(k).reduce((a,b)=>a+b,0);return `<button data-asc-skill="${k}" class="${k===skill?'selected':''}"><span>${SKILLS[k].icon} ${label(k)}</span><small>${levelFromXp(state.xp[k]||0)<99?'🔒':fmt(left)+' AP'}</small></button>`}).join('')}</div><section class="info-box"><h3>${SKILLS[skill].icon} ${label(skill)} Ascension</h3><p>${open?`<strong>${fmt(available)} available AP</strong> · ${fmt(points)} lifetime AP`:'Unlocks at level 99'}</p><small class="asc-amount">${open?`${fmt(excess-current)} / ${fmt(next-current)} XP to next point`:`${fmt(Math.max(0,XP_CONFIG.xpToMax-xp))} XP to level 99`}</small><div class="xpbar"><div class="fill" style="width:${open?progress:clamp(xp/XP_CONFIG.xpToMax*100,0,100)}%"></div></div>${perks.map((p,i)=>{const cap=ASCENSION_CAPS[p[0]],capped=cap!==undefined&&asc(p[0])>=cap-1e-9;return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(p[2])} · ${ascensionValue(p)}</strong><small>Rank ${fmt(ranks[i])} · From this skill ${ascensionValue(p,ranks[i])}</small>${cap?`<small>Combined cap ${Number((cap*100).toFixed(2))}%${capped?' · Reached':''}</small>`:''}</div><button data-asc-buy="${skill}:${i}" ${open&&available>0&&!capped?'':'disabled'}>+1 AP</button></div>`}).join('')}</section>`;
+  body=`<div class="asc-skill-grid">${Object.keys(ASCENSION_PERKS).sort((a,b)=>label(a).localeCompare(label(b))).map(k=>{const left=ascensionPoints(k)-ascensionRanks(k).reduce((a,b)=>a+b,0);return `<button data-asc-skill="${k}" class="${k===skill?'selected':''}"><span>${SKILLS[k].icon} ${label(k)}</span><small>${levelFromXp(state.xp[k]||0)<99?'🔒':fmt(left)+' AP'}</small></button>`}).join('')}</div><section class="info-box"><h3>${SKILLS[skill].icon} ${label(skill)} Ascension</h3><p>${open?`<strong>${fmt(available)} available AP</strong> · ${fmt(points)} lifetime AP`:'Unlocks at level 99'}</p><small class="asc-amount">${open?`${fmt(excess-current)} / ${fmt(next-current)} XP to next point`:`${fmt(Math.max(0,XP_CONFIG.xpToMax-xp))} XP to level 99`}</small><div class="xpbar"><div class="fill" style="width:${open?progress:clamp(xp/XP_CONFIG.xpToMax*100,0,100)}%"></div></div>${perks.map((p,i)=>{const cap=ASCENSION_CAPS[p[0]],capped=cap!==undefined&&asc(p[0])>=cap-1e-9;return `<div class="asc-upgrade"><div class="asc-detail"><strong>${esc(p[2])} · ${ascensionValue(p)}</strong><small>Rank ${fmt(ranks[i])} · From this skill ${ascensionValue(p,ranks[i])}</small>${cap?`<small>Combined bonus ${pct(asc(p[0]))} / ${pct(cap)} cap${capped?' · Reached':''}</small>`:''}</div><button data-asc-buy="${skill}:${i}" ${open&&available>0&&!capped?'':'disabled'}>+1 AP</button></div>`}).join('')}</section>`;
  }
- const html=`<div class="heading"><div><div class="eyebrow">Endgame progression</div><h2>✦ Ascension</h2><p class="section-description">Keep your levels and equipment. Earn permanent upgrades with XP beyond level 99.</p></div></div>${tabButtons}${body}<p class="small subdued">Upgrades are permanent. First AP: 10m XP beyond level 99; each subsequent point costs ${ASCENSION_GROWTH*100}% more. Existing XP counts automatically.</p>`;
+ const html=`<div class="heading"><div><div class="eyebrow">Endgame progression</div><h2>✦ Ascension</h2><p class="section-description">Keep your levels and equipment. Earn permanent upgrades with XP beyond level 99.</p></div></div>${tabButtons}<div class="info-box"><strong>Global action speed +${pct(asc('globalActionSpeed'))} / 75% cap</strong><small class="muted" style="display:block">Faster skilling, combat and raids. Total action duration reduction is capped at 75%.</small></div>${body}<p class="small subdued">Upgrades are permanent. First AP: 10m XP beyond level 99; each subsequent point costs ${ASCENSION_GROWTH*100}% more. Existing XP counts automatically.</p>`;
  if(main.ascensionMarkup!==html||!main.querySelector('.asc-tabs')){main.innerHTML=html;main.ascensionMarkup=html;}
 }
 document.addEventListener('click',event=>{
