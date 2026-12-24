@@ -1,7 +1,7 @@
 <!doctype html>
 <!-- Overnia icons 30/414; next 31: Tuna; manifest #overnia-icon-progress -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#101827">
-<meta name="overnia-build-version" content="2026.12.22.2">
+<meta name="overnia-build-version" content="2026.12.24.1">
 <title>Overnia Idle RPG – A Living World</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
@@ -4539,9 +4539,20 @@ function townState(){
  return state.town;
 }
 function townRank(id){return Math.max(0,Math.min(TOWN_MAX_LEVEL,Math.floor(Number(state.town?.buildings?.[id]?.rank)||0)))}
+// Old saves stored one donated copy as true. Keep those donations when counting copies.
+function museumRelicCount(item){
+ const value=state.town?.museum?.[item];
+ if(value===true)return 1;
+ const n=Number(value)||0;
+ return Number.isFinite(n)?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER,Math.floor(n))):0;
+}
+function museumRelicBonus(copies){return copies>0?(copies+1)*.005:0}
+function museumBonus(){return Object.keys(ARCH_RELICS).reduce((sum,item)=>sum+museumRelicBonus(museumRelicCount(item)),0)}
+function museumDonationBonus(item,qty){return qty>0?qty*.005+(museumRelicCount(item)?0:.005):0}
+function museumBankQty(item){const n=Math.floor(count(item));return Number.isSafeInteger(n)?Math.max(0,n):0}
 function townBonus(stat){
  let v=0;for(const b of TOWN_BUILDINGS)if(b.bonus===stat)v+=townRank(b.id)*b.amount;
- if(stat==='globalXp')v+=Object.keys(ARCH_RELICS).filter(k=>state.town?.museum?.[k]===true).length*.005;
+ if(stat==='globalXp')v+=museumBonus();
  return v;
 }
 function townCost(b){const rank=townRank(b.id),scale=Math.pow(TOWN_COST_GROWTH,Math.min(rank,9))*Math.pow(TOWN_LATE_COST_GROWTH,Math.max(0,rank-9));return Object.fromEntries(Object.entries(b.cost).map(([item,n])=>[item,Math.ceil(n*scale)]))}
@@ -4565,9 +4576,32 @@ function claimTown(id){
  const rec=townState().buildings[id];rec.stock=stock-qty;rec.at=now;
  note('🏘️ Collected '+fmt(qty)+' '+(b.output==='Coins'?'GP':b.output)+' from '+b.name);save();refreshDynamic();return true;
 }
-function donateRelic(item){
- if(!Object.hasOwn(ARCH_RELICS,item)||offlineRunning||state.town?.museum?.[item]===true||count(item)<1)return false;
- add(item,-1);townState().museum[item]=true;note('🏛️ Donated '+item+' · permanent +0.5% global XP');save();refreshDynamic();return true;
+function applyMuseumDonation(item,qty){
+ if(!Object.hasOwn(ARCH_RELICS,item)||offlineRunning||!Number.isSafeInteger(qty)||qty<1||count(item)<qty)return false;
+ const previous=museumRelicCount(item);
+ if(!Number.isSafeInteger(previous+qty))return false;
+ const bonus=museumDonationBonus(item,qty);
+ if(!add(item,-qty))return false;
+ townState().museum[item]=previous+qty;
+ return bonus;
+}
+function donateRelic(item,qty=1){
+ if(qty==='all')qty=museumBankQty(item);
+ const bonus=applyMuseumDonation(item,qty);
+ if(bonus===false)return false;
+ note('🏛️ Donated '+fmt(qty)+' × '+item+' · permanent +'+pct(bonus)+' global XP');
+ save();refreshDynamic();return true;
+}
+function donateAllRelics(){
+ if(offlineRunning)return false;
+ let total=0,bonus=0;
+ for(const item of Object.keys(ARCH_RELICS)){
+  const qty=museumBankQty(item),gained=applyMuseumDonation(item,qty);
+  if(gained!==false){total+=qty;bonus+=gained;}
+ }
+ if(!total)return false;
+ note('🏛️ Donated '+fmt(total)+' relics · permanent +'+pct(bonus)+' global XP');
+ save();refreshDynamic();return true;
 }
 function newGame(){return {
  town:{buildings:{},museum:{}},
@@ -7524,25 +7558,28 @@ function renderCollectionMain(){
 }
 
 function archCollectionMarkup(){
- const log=state.collectionLog?.archaeology||{},found=ARCH_DIGS.filter(d=>(log[d[5]]||0)>0).length;
- return `<div class="info-box">${found}/${ARCH_DIGS.length} unique relics discovered · <button data-nav="town">Open Museum →</button></div><div class="skill-cards">${ARCH_DIGS.map((d,i)=>`<article class="recipe-card"><div class="between"><strong>${d[6]} ${esc(d[5])}</strong><span class="recipe-badge">×${fmt(log[d[5]]||0)}</span></div><div class="small muted">${esc(d[0])} · Lv ${d[2]} · 1/${fmt(Math.round(1/d[7]))}</div><div>${state.town?.museum?.[d[5]]===true?'✓ Donated':(log[d[5]]||0)>0?'Discovered':'◇ Undiscovered'}</div><button data-arch-site="${i}">Go to excavation →</button></article>`).join('')}</div>`;
+ const log=state.collectionLog?.archaeology||{},found=ARCH_DIGS.filter(d=>(log[d[5]]||0)>0||museumRelicCount(d[5])>0).length;
+ return `<div class="info-box">${found}/${ARCH_DIGS.length} unique relics discovered · <button data-nav="town">Open Museum →</button></div><div class="skill-cards">${ARCH_DIGS.map((d,i)=>`<article class="recipe-card"><div class="between"><strong>${d[6]} ${esc(d[5])}</strong><span class="recipe-badge">×${fmt(log[d[5]]||0)}</span></div><div class="small muted">${esc(d[0])} · Lv ${d[2]} · 1/${fmt(Math.round(1/d[7]))}</div><div>${museumRelicCount(d[5])>0?'✓ Donated ×'+fmt(museumRelicCount(d[5])):(log[d[5]]||0)>0?'Discovered':'◇ Undiscovered'}</div><button data-arch-site="${i}">Go to excavation →</button></article>`).join('')}</div>`;
 }
 function renderTown(){
  const main=el('main');if(!main)return;
- const levels=TOWN_BUILDINGS.reduce((n,b)=>n+townRank(b.id),0),donated=ARCH_DIGS.filter(d=>state.town?.museum?.[d[5]]===true).length;
+ const levels=TOWN_BUILDINGS.reduce((n,b)=>n+townRank(b.id),0),donated=ARCH_DIGS.filter(d=>museumRelicCount(d[5])>0).length;
+ const totalDonated=ARCH_DIGS.reduce((n,d)=>n+museumRelicCount(d[5]),0),available=ARCH_DIGS.reduce((n,d)=>n+museumBankQty(d[5]),0);
+ const availableBonus=ARCH_DIGS.reduce((n,d)=>n+museumDonationBonus(d[5],museumBankQty(d[5])),0);
  const html=`<div class="heading"><div><div class="eyebrow">Build your legacy</div><h2>🏘️ My Town</h2><p class="section-description">Build and upgrade your town using resources from across Overnia. Production continues in real time, even while offline or training other skills. Each building stores up to 24 hours of production.</p></div></div><div class="info-box"><strong>Town development ${levels}/${TOWN_BUILDINGS.length*TOWN_MAX_LEVEL}</strong><div class="xpbar"><div class="fill" style="width:${100*levels/(TOWN_BUILDINGS.length*TOWN_MAX_LEVEL)}%"></div></div><p>Permanent bonuses: +${fmt(townBonus('hp'))} HP · +${fmt(townBonus('defence'))} defence · +${Number((townBonus('globalXp')*100).toFixed(2))}% global XP</p></div><h3 class="section-title">Buildings</h3><div class="skill-cards">${TOWN_BUILDINGS.map(b=>{
  const rank=townRank(b.id),cost=townCost(b),stock=Math.floor(townStock(b)),output=b.output==='Coins'?'GP':b.output;
  return `<article class="recipe-card"><div class="between"><strong class="recipe-title">${b.icon} ${esc(b.name)}</strong><span class="recipe-badge">Lv ${rank}/${TOWN_MAX_LEVEL}</span></div><div class="small">${b.output?`${fmt(b.rate*rank)} ${esc(output)}/hour · ${fmt(stock)} / ${fmt(b.rate*rank*TOWN_STORAGE_HOURS)} stored`:esc(b.desc)}</div>${b.output?`<button data-town-claim="${b.id}" ${stock&&bankCanHold(b.output)?'':'disabled'}>Collect ${fmt(stock)} ${esc(output)}</button>`:''}${rank<TOWN_MAX_LEVEL?`<div class="town-requirements">${Object.entries(cost).map(([item,n])=>`<div class="ingredient ${count(item)<n?'missing':'has-material'}">${esc(item==='Coins'?'GP':item)} <b>${fmt(count(item))}/${fmt(n)}</b></div>`).join('')}</div><button data-town-build="${b.id}" ${canPay(cost)?'':'disabled'}>${rank?'Upgrade':'Build'}</button>`:'<div class="small">✓ Fully upgraded</div>'}</article>`;
- }).join('')}</div><h3 class="section-title">🏛️ Museum · ${donated}/${ARCH_DIGS.length}</h3><p class="section-description">Donate one of each unique artifact for +0.5% global XP per artifact. Extra copies stay in your bank.</p><div class="skill-cards">${ARCH_DIGS.map((d,i)=>{const done=state.town?.museum?.[d[5]]===true;return `<article class="recipe-card"><div class="between"><strong>${d[6]} ${esc(d[5])}</strong><span class="recipe-badge">${done?'✓ Donated':'Not donated'}</span></div><div class="small muted">${esc(d[0])} · ${fmt(count(d[5]))} in bank</div><button data-town-donate="${esc(d[5])}" ${done||count(d[5])<1?'disabled':''}>${done?'Donated':'Donate · +0.5% XP'}</button><button data-arch-site="${i}">Go to excavation →</button></article>`}).join('')}</div>`;
+ }).join('')}</div><h3 class="section-title">🏛️ Museum · ${donated}/${ARCH_DIGS.length}</h3><div class="info-box"><strong>+${pct(museumBonus())} permanent global XP</strong><div class="small muted">${fmt(totalDonated)} relics donated</div></div><p class="section-description">First copy of each relic: +1% global XP. Every extra copy: +0.5%. No limit.</p><button data-town-donate-all ${available&&!offlineRunning?'':'disabled'}>Donate all relics${available?' · ×'+fmt(available)+' · +'+pct(availableBonus)+' XP':''}</button><div class="skill-cards">${ARCH_DIGS.map((d,i)=>{const item=d[5],copies=museumRelicCount(item),bank=museumBankQty(item);return `<article class="recipe-card"><div class="between"><strong>${d[6]} ${esc(item)}</strong><span class="recipe-badge">${copies?'✓ Donated ×'+fmt(copies):'Not donated'}</span></div><div class="small muted">${esc(d[0])} · ${fmt(bank)} in bank · +${pct(museumRelicBonus(copies))} global XP</div><button data-town-donate="${esc(item)}" ${!bank||offlineRunning?'disabled':''}>Donate 1 · +${pct(museumDonationBonus(item,1))} XP</button>${bank>1?`<button data-town-donate="${esc(item)}" data-town-qty="all" ${offlineRunning?'disabled':''}>Donate all ×${fmt(bank)} · +${pct(museumDonationBonus(item,bank))} XP</button>`:''}<button data-arch-site="${i}">Go to excavation →</button></article>`}).join('')}</div>`;
  if(main.townMarkup!==html||!main.querySelector('[data-town-build],[data-town-claim]')){main.innerHTML=html;main.townMarkup=html;}
 }
 document.addEventListener('click',event=>{
- const b=event.target.closest('button[data-town-build],button[data-town-claim],button[data-town-donate],button[data-arch-site]');if(!b||offlineRunning)return;
+ const b=event.target.closest('button[data-town-build],button[data-town-claim],button[data-town-donate],button[data-town-donate-all],button[data-arch-site]');if(!b||offlineRunning)return;
  if(b.dataset.archSite!==undefined){const i=Number(b.dataset.archSite);if(ARCH_DIGS[i])navigate('archaeology',{skillAction:i});}
  else if(ui.view==='town'){
   if(b.dataset.townBuild)upgradeTown(b.dataset.townBuild);
   else if(b.dataset.townClaim)claimTown(b.dataset.townClaim);
-  else if(b.dataset.townDonate)donateRelic(b.dataset.townDonate);
+  else if(b.dataset.townDonateAll!==undefined)donateAllRelics();
+  else if(b.dataset.townDonate)donateRelic(b.dataset.townDonate,b.dataset.townQty==='all'?'all':1);
  }
 });
 let ascensionTab='skills',ascensionSelected='mining';
